@@ -1,41 +1,41 @@
 {
-  "updatedAt": "2026-12-04T19:20:50.684Z",
-  "runId": "mx9d3y9g",
-  "total": 5240,
-  "added": 207,
-  "seconds": 409,
+  "updatedAt": "2026-12-05T01:57:17.537Z",
+  "runId": "mx9rdwvs",
+  "total": 5248,
+  "added": 27,
+  "seconds": 216,
   "sources": {
     "gratka": {
       "ok": true,
       "count": 108,
-      "ms": 11515
-    },
-    "morizon": {
-      "ok": true,
-      "count": 146,
-      "ms": 20213
+      "ms": 9856
     },
     "olx": {
       "ok": true,
-      "count": 312,
-      "ms": 20989
+      "count": 311,
+      "ms": 15901
+    },
+    "morizon": {
+      "ok": true,
+      "count": 145,
+      "ms": 17180
     },
     "otodom": {
       "ok": true,
-      "count": 203,
-      "ms": 22833
+      "count": 204,
+      "ms": 18898
     },
     "nol": {
       "ok": true,
       "count": 245,
-      "ms": 27201
+      "ms": 22700
     }
   },
   "counts": {
+    "otodom": 1087,
+    "olx": 2805,
     "nol": 362,
-    "olx": 2801,
-    "otodom": 1081,
-    "morizon": 994,
+    "morizon": 992,
     "gratka": 2
   }
 }
