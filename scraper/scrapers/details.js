@@ -23,7 +23,7 @@ const OTODOM = `(() => {
     const ch = {}; for (const c of ad.characteristics || []) ch[c.key] = c.value;
     return {
       description: ad.description || '',
-      images: (ad.images || []).map(i => i.large || i.medium).filter(Boolean),
+      images: (ad.images || []).map(i => i.url || i.large || i.medium).filter(Boolean),
       floor: ch.floor_no ? String(ch.floor_no).replace('floor_', '').replace('ground_floor', 'parter') : null,
       freeFrom: ch.free_from || null,
       buildYear: ch.build_year || null,

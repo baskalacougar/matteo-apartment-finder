@@ -38,7 +38,7 @@ function merge(existing, fresh, runId) {
     const prev = byId.get(l.id) || byUrl.get(l.url);
     if (prev) {
       const keep = prev.detailsFetched && !l.detailsFetched
-        ? { description: prev.description, images: prev.images, descriptionComplete: prev.descriptionComplete, detailsFetched: true, floor: prev.floor || l.floor, features: prev.features, freeFrom: prev.freeFrom }
+        ? { description: prev.description, images: (prev.images && prev.images.length) ? prev.images : l.images, image: (prev.images && prev.images.length) ? prev.image || prev.images[0] : l.image, descriptionComplete: prev.descriptionComplete, detailsFetched: true, floor: prev.floor || l.floor, features: prev.features, freeFrom: prev.freeFrom }
         : {};
       Object.assign(prev, l, keep, { id: prev.id, firstSeenAt: prev.firstSeenAt, lastSeenAt: now, lastRunId: runId });
     } else {
@@ -80,15 +80,19 @@ async function main() {
   const newest = (a, b) => new Date(b.firstSeenAt) - new Date(a.firstSeenAt);
   // A failed page (timeouts under load are common) is retried in later runs, up to 3 attempts.
   const tries = l => l.enrichTries || (l.enrichTried ? 1 : 0);
-  const pending = all.filter(l => !l.detailsFetched && (!l.enrichTried || (l.detailsError && tries(l) < 3)));
+  // Otodom ads saved while its photo format was unreadable: fetch their pages again for the photos (2 attempts).
+  const needsPhotos = l => l.source === 'otodom' && !(l.images || []).length && (l.photoTries || 0) < 2;
+  const pending = all.filter(l => (!l.detailsFetched && (!l.enrichTried || (l.detailsError && tries(l) < 3))) || needsPhotos(l));
   const todo = [
     ...pending.filter(l => l.source === 'otodom').sort(newest).slice(0, ENRICH_OTODOM),
     ...pending.filter(l => l.source !== 'otodom').sort(newest).slice(0, ENRICH_PER_RUN)
   ];
   let enriched = 0;
   for (const l of todo) {
+    if (needsPhotos(l)) l.photoTries = (l.photoTries || 0) + 1;
     try {
       Object.assign(l, await details.fetchDetails(l), { enrichTried: true, enrichTries: tries(l) + 1, detailsError: undefined });
+      if (!l.image && l.images && l.images.length) l.image = l.images[0];
       enriched++;
     } catch (e) {
       l.enrichTried = true; l.enrichTries = tries(l) + 1; l.detailsError = e.message;

@@ -45,6 +45,8 @@ function localIso(s) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+const imgUrl = i => (i ? i.url || i.medium || i.large || null : null);
+
 function districtOf(item) {
   const locs = (((item.location || {}).reverseGeocoding || {}).locations) || [];
   const d = locs.find(l => l.locationLevel === 'district') || locs.find(l => l.locationLevel === 'residential');
@@ -82,8 +84,9 @@ async function run(filters, ctx) {
             street: street || null,
             type: it.estate === 'ROOM' ? 'pokoj' : 'mieszkanie',
             description: it.shortDescription || '',
-            image: it.images && it.images[0] ? it.images[0].medium : null,
-            images: (it.images || []).map(i => i.medium).filter(Boolean),
+            // Otodom moved from {medium, large} to {url} image objects (Dec 2026); accept both.
+            image: imgUrl((it.images || [])[0]),
+            images: (it.images || []).map(imgUrl).filter(Boolean),
             // Otodom stamps Polish local time with a "Z" suffix; parse it as local time.
             postedAt: localIso(it.createdAtFirst || (it.dateCreated ? it.dateCreated.replace(' ', 'T') : null)),
             postedText: it.dateCreated ? it.dateCreated.slice(0, 10) : '',
