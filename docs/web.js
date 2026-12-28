@@ -16,6 +16,7 @@
   let settings = { filters: { ...DEFAULT_FILTERS, ...LS.get('filters', {}) }, sort: LS.get('sort', 'newest'), view: LS.get('view', 'grid'), fbGroups: [] };
   let flags = LS.get('flags', {});          // id -> {fav, hidden}
   let seen = LS.get('seen', {});            // id -> first time this browser saw it
+  const BAD_DISTRICT = /(wynaj|mieszkan|kawaler|apartament|pok(oj|ój|oje|oi)\b|^\d)/i;
   let listings = [];
   let meta = null;
 
@@ -31,6 +32,7 @@
     listings = l.map(x => {
       if (!seen[x.id]) seen[x.id] = x.firstSeenAt || now;
       const f = flags[x.id] || {};
+      if (x.district && BAD_DISTRICT.test(x.district)) x.district = null;   // older Morizon rows: title text instead of district
       return { ...x, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
     });
     LS.set('seen', seen);

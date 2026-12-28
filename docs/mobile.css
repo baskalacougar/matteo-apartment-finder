@@ -1,0 +1,167 @@
+/* WynajemRadar — responsive layer (loaded last).
+   Phones/tablets (≤ 900px): compact sticky toolbar, filters as a full-screen sheet,
+   big touch targets, iPhone safe areas, no input zoom. Plus small fixes for every width. */
+
+/* ---------- All widths ---------- */
+.more { grid-column: 1 / -1; display: flex; justify-content: center; padding: 8px 0 4px; }
+.more .btn { min-width: 220px; justify-content: center; }
+.card .thumb .noimg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--noimg, #b3bfb8); background: var(--surface-2); }
+.result-info { display: none; }
+.filters-toggle { position: relative; }
+.filter-count { min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--green); color: var(--on-accent, #fff); font-size: 11.5px; font-weight: 700; display: inline-grid; place-items: center; line-height: 1; }
+.card .foot .icon-btn { min-width: 30px; min-height: 30px; display: inline-grid; place-items: center; }
+.card .foot > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.btn:focus-visible, .icon-btn:focus-visible { outline-offset: 1px; }
+
+/* Gallery arrows sit on a white disc in every theme */
+.gal-nav { color: #14201a; }
+
+/* ---------- Phones & tablets ---------- */
+@media (max-width: 900px) {
+  html { -webkit-text-size-adjust: 100%; }
+  body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  /* iOS zooms into any field under 16px */
+  .web input, .web select, .web textarea { font-size: 16px; }
+
+  .titlebar { height: 56px; padding: 0 14px; padding-top: env(safe-area-inset-top); height: calc(56px + env(safe-area-inset-top)); }
+  .logo { width: 32px; height: 32px; }
+  .brand-name { font-size: 17px; }
+
+  /* Toolbar: one sticky block, three tidy rows */
+  .web .toolbar {
+    position: sticky; top: 0; z-index: 20;
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "filters quick quick quick" "tabs tabs tabs tabs" "info info sort view";
+    gap: 8px; padding: 10px 12px 8px; align-items: center;
+    box-shadow: 0 6px 16px rgba(16, 24, 20, 0.06);
+  }
+  .web .toolbar-right { display: contents; }
+  .web #filtersToggle { grid-area: filters; height: 44px; padding: 0 14px; gap: 7px; font-size: 15px; font-weight: 600; border-radius: 12px; }
+  .web .toolbar-right #quick { grid-area: quick; width: 100%; max-width: none; min-width: 0; height: 44px; border-radius: 12px; padding: 0 12px; }
+  .web .toolbar .tabs {
+    grid-area: tabs; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; max-width: none;
+    margin: 0 -12px; padding: 2px 12px; gap: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+  }
+  .web .toolbar .tabs::-webkit-scrollbar { display: none; }
+  .web .toolbar .tabs button { flex: 0 0 auto; scroll-snap-align: start; padding: 8px 13px; min-height: 38px; border: 1px solid var(--border); background: var(--surface); font-size: 14px; }
+  .web .toolbar .tabs button.active { border-color: transparent; }
+  .web .result-info { grid-area: info; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; font-size: 13px; color: var(--muted); }
+  .web .result-info b { color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .web .result-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .web .toolbar-right .select { grid-area: sort; max-width: 170px; height: 38px; padding: 0 28px 0 10px; font-size: 14px; }
+  .web .toolbar-right #viewSeg { grid-area: view; }
+  .web .toolbar-right #viewSeg button { width: 38px; height: 32px; }
+  .web #exportBtn { display: none; }
+
+  /* Results */
+  .web .results { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); }
+  .web .results.grid { grid-template-columns: 1fr; gap: 12px; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); }
+  .web .card .thumb { height: auto; aspect-ratio: 16 / 10; }
+  .web .card:hover { transform: none; }
+  .web .card .body { padding: 12px 14px 8px; gap: 6px; }
+  .web .card .price { font-size: 21px; }
+  .web .card .title { font-size: 15px; }
+  .web .card .foot { padding-top: 4px; font-size: 12.5px; gap: 8px; }
+  .web .card .foot .actions { gap: 0; margin-right: -8px; flex: 0 0 auto; }
+  .web .card .foot .icon-btn { min-width: 42px; min-height: 42px; font-size: 18px; padding: 0; border-radius: 12px; }
+  .web .badge { font-size: 11px; padding: 5px 10px; }
+  .web .photo-count { font-size: 12px; padding: 4px 9px; }
+  .web .results.list .card .thumb { aspect-ratio: auto; width: 118px; flex-basis: 118px; height: auto; min-height: 118px; }
+  .web .results.list .card .thumb .badges { flex-direction: column; align-items: flex-start; top: 6px; left: 6px; gap: 4px; }
+  .web .results.list .card .thumb .badge { font-size: 9.5px; padding: 3px 7px; max-width: 106px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .web .results.list .card .foot .icon-btn { min-width: 38px; min-height: 38px; font-size: 16px; }
+  .web .empty { padding: 48px 24px; }
+
+  /* Filters: full-screen sheet */
+  .web .sidebar, .web .sidebar.open {
+    display: block; position: fixed; inset: 0; z-index: 45; width: auto; max-height: none; height: 100%; height: 100dvh;
+    border: 0; padding: 0 14px 0; background: var(--bg-2); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    padding-top: env(safe-area-inset-top);
+    transform: translateY(100%); visibility: hidden; transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .26s;
+  }
+  .web .sidebar.open { transform: none; visibility: visible; transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
+  html.sheet-open, html.sheet-open body { overflow: hidden !important; }
+  .web .sidebar .sheet-head {
+    display: flex !important; align-items: center; justify-content: space-between; gap: 8px;
+    position: sticky; top: 0; z-index: 4; margin: 0 -14px 12px; padding: 8px 10px;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .web .sheet-head b { font-size: 17px; }
+  .web .sheet-x { width: 44px; height: 44px; display: grid; place-items: center; color: var(--text); }
+  .web .sheet-head .link-btn { min-height: 44px; padding: 0 10px; font-size: 15px; }
+  .web .sidebar .panel { padding: 14px; }
+  .web .sidebar .segmented button, .web .sidebar .chips button { min-height: 44px; font-size: 15px; }
+  .web .sidebar .range input { padding: 11px 0; }
+  .web .sidebar .switch { padding: 9px 0; font-size: 15px; }
+  .web .sidebar .switch .track { width: 44px; height: 26px; }
+  .web .sidebar .switch .track::after { width: 21px; height: 21px; top: 2.5px; left: 2.5px; }
+  .web .sidebar .switch input:checked + .track::after { left: 20.5px; }
+  .web .sidebar .source-row { padding: 10px 8px; font-size: 15px; }
+  .web .sidebar .source-row input { width: 20px; height: 20px; }
+  .web .apply-bar { position: sticky; bottom: 0; margin: 4px -14px 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, transparent 0, var(--bg-2) 16px); }
+  .web .apply-bar .btn { min-height: 52px; font-size: 16px; }
+  /* Lists panel and danger zone come after the button: keep them reachable but clearly separate */
+  .web #listsPanel { margin-top: 14px; }
+  .web .sidebar > .panel:last-child { margin-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+  /* Listing details */
+  .web .drawer { padding-top: env(safe-area-inset-top); }
+  .web .drawer-head { padding: 8px 12px; }
+  .web .drawer-body { padding: 14px 14px 20px; }
+  .web .drawer-body h2 { font-size: 19px; }
+  .web .drawer-body .kv { grid-template-columns: minmax(110px, 38%) 1fr; font-size: 14px; }
+  .web .drawer-body .text { font-size: 15px; line-height: 1.6; }
+  .web .gallery-main { border-radius: 12px; touch-action: pan-y pinch-zoom; }
+  .web .gal-nav { width: 44px; height: 44px; }
+  .web .gallery-strip img { width: 84px; height: 62px; }
+  .web .drawer-foot {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 16px rgba(16, 24, 20, 0.06);
+  }
+  .web .drawer-foot .btn { justify-content: center; min-height: 46px; padding: 8px 4px; font-size: 13px; text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .web .drawer-foot #drawerOpen { grid-column: 1 / -1; font-size: 16px; min-height: 50px; }
+  .web .drawer-foot .web-only { display: inline-flex !important; }
+  .web .drawer-foot .web-only[hidden] { display: none !important; }
+
+  /* Status bar: plain footer at the end of the page instead of covering the cards */
+  .web .statusbar { position: static; height: auto; flex-wrap: wrap; gap: 6px 14px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); }
+  .web .statusbar .status-right { flex-wrap: wrap; gap: 6px 14px; }
+  .web .statusbar #statusText { display: none; }
+
+  /* Toast / dialogs */
+  .toast { bottom: calc(18px + env(safe-area-inset-bottom)); max-width: calc(100% - 28px); width: max-content; text-align: center; }
+  html.drawer-open .toast { bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+  .modal { max-width: none; border-radius: 20px 20px 0 0; max-height: 92vh; max-height: 92dvh; padding: 22px 18px calc(18px + env(safe-area-inset-bottom)); }
+  .modal-actions .btn { min-height: 44px; }
+
+  /* Welcome screen */
+  .gate-panel { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+  .gate-btn { min-height: 52px; }
+}
+
+/* Two columns on large phones in landscape / small tablets */
+@media (min-width: 600px) and (max-width: 900px) {
+  .web .results.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .web .sidebar .panel, .web .sidebar .apply-bar, .web .sidebar .sheet-head { max-width: 640px; margin-left: auto; margin-right: auto; }
+  .web .sidebar .sheet-head { max-width: none; }
+}
+
+/* Common Android widths (360–412px) and iPhone mini/SE */
+@media (max-width: 420px) {
+  .web .toolbar-right .select { max-width: 138px; padding-left: 8px; padding-right: 24px; }
+  .web .toolbar-right #viewSeg button { width: 32px; }
+}
+@media (max-width: 345px) {
+  .web #filtersToggle span:not(.filter-count) { display: none; }
+  .web #filtersToggle { padding: 0 12px; }
+  .web .toolbar-right .select { max-width: 120px; }
+}
+@media (max-width: 380px) {
+  .web .drawer-foot .btn { font-size: 12px; }
+}
+
+/* Dark theme tweaks for the new pieces */
+html[data-tone="dark"] .web .toolbar, html[data-theme="dark"] .web .toolbar { box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35); }

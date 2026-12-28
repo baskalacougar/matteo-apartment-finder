@@ -32,10 +32,14 @@ const fold = s => String(s || '').toLowerCase()
 const terms = kw => String(kw || '').split(/[,;]/).map(s => fold(s).trim()).filter(Boolean);
 // Polish inflection: for longer words match on a 6-letter stem ("klimatyzacja" ~ "klimatyzowane", "zwierzeta" ~ "zwierzaki").
 const stem = t => t.length >= 7 ? t.slice(0, 6) : t;
+const NOIMG = '<div class="noimg"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtPrice = n => n == null ? '—' : new Intl.NumberFormat('pl-PL').format(n) + ' zł';
 const num = v => { const n = parseFloat(v); return Number.isFinite(n) && n > 0 ? n : null; };
 // Web URLs, plus screenshots pasted by hand when adding a post from a link (stored as data:image/…).
+const PAGE_SIZE = 40;
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+const plural = n => `${n} ${n === 1 ? 'ogłoszenie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'ogłoszenia' : 'ogłoszeń'}`;
 const imagesOf = l => ((l.images && l.images.length ? l.images : (l.image ? [l.image] : [])).filter(u => /^(https?:|data:image\/)/.test(String(u))));
 
 /* ---------- Settings <-> UI ---------- */
@@ -80,6 +84,53 @@ function scheduleSave() {
 }
 
 function onFilterChange() { scheduleSave(); render(); }
+const onFilterInput = debounce(onFilterChange, 180);
+
+/** How many filters differ from the defaults (badge on the phone "Filtry" button). */
+function activeFilterCount(f) {
+  let n = 0;
+  if (f.type !== 'mieszkanie') n++;
+  if (num(f.priceMin) || num(f.priceMax)) n++;
+  if (num(f.areaMin) || num(f.areaMax)) n++;
+  if (f.rooms && f.rooms.length) n++;
+  if (f.district) n++;
+  if (f.keyword) n++;
+  if (f.onlyPrivate) n++;
+  if (SOURCES.some(s => $('src_' + s.id) && !$('src_' + s.id).checked)) n++;
+  return n;
+}
+function updateFilterBadge(f) {
+  const el = $('filterCount'); if (!el) return;
+  const n = activeFilterCount(f);
+  el.textContent = n; el.hidden = n === 0;
+}
+
+/* ---------- Phone filter sheet ---------- */
+function filtersOpen() { return $('sidebar').classList.contains('open'); }
+function openFilters() {
+  $('sidebar').classList.add('open');
+  $('sidebar').scrollTop = 0;
+  document.documentElement.classList.add('sheet-open');
+  if (finder.isWeb && !(history.state && history.state.sheet)) { history.pushState({ sheet: true }, ''); state.sheetHist = true; }
+}
+function hideFilters() {
+  $('sidebar').classList.remove('open');
+  document.documentElement.classList.remove('sheet-open');
+}
+function closeFilters() {
+  if (state.sheetHist && history.state && history.state.sheet) { history.back(); return; }   // popstate hides it
+  state.sheetHist = false;
+  hideFilters();
+}
+function resetFilters() {
+  applyFiltersToUI({
+    type: 'mieszkanie', priceMin: '', priceMax: '', areaMin: '', areaMax: '', rooms: [], district: '', keyword: '',
+    onlyPrivate: false, hideSeekers: true, pages: +$('pages').value, fbScrolls: +$('fbScrolls').value,
+    sources: Object.fromEntries(SOURCES.map(x => [x.id, true]))
+  });
+  onFilterChange();
+  toast('Wyczyszczono filtry');
+}
 
 /* ---------- Sources & groups panels ---------- */
 function renderSources() {
@@ -207,8 +258,32 @@ function relTime(l) {
 }
 
 let visible = [];
-function render() {
+let moreObserver = null;
+function moreHtml() {
+  const left = visible.length - state.shown;
+  return left > 0 ? `<div class="more" id="more"><button class="btn" id="moreBtn">Pokaż więcej · zostało ${left}</button></div>` : '';
+}
+function observeMore() {
+  if (!('IntersectionObserver' in window)) return;
+  if (!moreObserver) moreObserver = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) renderMore(); }, { rootMargin: '1500px 0px' });
+  moreObserver.disconnect();
+  const m = $('more'); if (m) moreObserver.observe(m);
+}
+/** Append the next page of cards (infinite scroll; rendering thousands at once froze phones). */
+function renderMore() {
+  if (state.tab === 'list' || state.shown >= visible.length) return;
+  const next = Math.min(state.shown + PAGE_SIZE, visible.length);
+  const html = visible.slice(state.shown, next).map(l => cardHtml(l, state.kwTerms || [])).join('');
+  state.shown = next;
+  const more = $('more'); if (!more) return;
+  more.insertAdjacentHTML('beforebegin', html);
+  if (state.shown >= visible.length) { more.remove(); return; }
+  $('moreBtn').textContent = `Pokaż więcej · zostało ${visible.length - state.shown}`;
+  observeMore();   // re-arm: fires again right away if the sentinel is still on screen
+}
+function render(opts = {}) {
   const f = filtersFromUI();
+  updateFilterBadge(f);
   const kwTerms = terms(f.keyword);
   const all = state.listings;
   const counts = { all: 0, new: 0, fav: 0, hidden: 0 };
@@ -234,17 +309,22 @@ function render() {
     res.innerHTML = bar + (visible.length ? visible.map(l => `<div class="list-item">${cardHtml(l, kwTerms)}${listExtrasHtml(l)}</div>`).join('') : (bar ? '<div class="list-empty-hint">Lista jest pusta. Kliknij <b>+</b> na dowolnej karcie w zakładce „Wszystkie” albo dodaj ogłoszenie z linku.</div>' : ''));
     $('empty').classList.toggle('show', !bar && visible.length === 0);
     $('statusText').textContent = window.lists.state.activeId ? `${items.length} ogłoszeń na liście` : 'Utwórz wspólną listę w panelu po lewej';
+    if ($('resultInfo')) $('resultInfo').innerHTML = `<b>${plural(items.length)}</b><span>na liście</span>`;
     return;
   }
   if ($('cntList') && window.lists) $('cntList').textContent = Object.keys(window.lists.state.items).length;
   visible = sortListings(all.filter(l => passesFilters(l, f, kwTerms)), $('sort').value);
-  res.innerHTML = visible.map(l => cardHtml(l, kwTerms)).join('');
+  state.kwTerms = kwTerms;
+  state.shown = opts.keep ? Math.min(Math.max(state.shown || 0, PAGE_SIZE), visible.length) : Math.min(PAGE_SIZE, visible.length);
+  res.innerHTML = visible.slice(0, state.shown).map(l => cardHtml(l, kwTerms)).join('') + moreHtml();
+  observeMore();
   $('empty').classList.toggle('show', visible.length === 0);
   const meta = finder.isWeb && finder.getMeta ? finder.getMeta() : null;
   const upd = meta && meta.updatedAt ? ` · aktualizacja ${new Date(meta.updatedAt).toLocaleString('pl-PL', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'numeric' })}` : '';
   $('statusText').textContent = state.scanning ? 'Skanowanie…' : `${visible.length} z ${counts.all} ogłoszeń${upd}`;
   const n = visible.length;
-  $('applyCount').textContent = `${n} ${n === 1 ? 'ogłoszenie' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'ogłoszenia' : 'ogłoszeń'}`;
+  $('applyCount').textContent = plural(n);
+  if ($('resultInfo')) $('resultInfo').innerHTML = `<b>${plural(n)}</b>${upd ? `<span>${esc(upd.replace(' · aktualizacja', 'akt.'))}</span>` : ''}`;
 }
 
 /** "Szukaj": apply filters, close the filter panel on phones and jump to the results. */
@@ -252,12 +332,11 @@ function applyFilters() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (['list', 'hidden'].includes(state.tab)) { const all = $('tabs').querySelector('[data-v=all]'); if (all) all.click(); }
   scheduleSave(); render();
-  const side = document.querySelector('.sidebar');
-  const phone = side.classList.contains('open');
-  side.classList.remove('open');
+  const phone = filtersOpen();
+  if (phone) closeFilters();
   $('results').scrollTop = 0;
   const content = document.querySelector('.content'); if (content) content.scrollTop = 0;
-  if (phone) document.querySelector('.toolbar').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (phone) window.scrollTo({ top: 0, behavior: 'smooth' });
   toast(`Znaleziono ${$('applyCount').textContent}`);
 }
 
@@ -273,7 +352,7 @@ function cardHtml(l, kwTerms) {
   return `
   <article class="card ${isNew(l) ? 'is-new' : ''}" data-id="${esc(l.id)}">
     <div class="thumb">
-      ${imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy" alt="">` : `<div class="noimg"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></div>`}
+      ${imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy" decoding="async" alt="">` : NOIMG}
       <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}</div>
       ${imgs.length > 1 ? `<span class="photo-count">${imgs.length} zdj.</span>` : ''}
     </div>
@@ -285,10 +364,10 @@ function cardHtml(l, kwTerms) {
       <div class="foot">
         <span title="${esc(l.postedText || '')}">${esc(relTime(l))} · ${src}</span>
         <span class="actions">
-          <button class="icon-btn fav ${l.fav ? 'on' : ''}" title="Ulubione">${l.fav ? '★' : '☆'}</button>
-          <button class="icon-btn hide" title="${l.hidden ? 'Przywróć' : 'Ukryj'}">${l.hidden ? '↺' : '✕'}</button>
+          <button class="icon-btn fav ${l.fav ? 'on' : ''}" title="Ulubione" aria-label="Ulubione">${l.fav ? '★' : '☆'}</button>
+          <button class="icon-btn hide" title="${l.hidden ? 'Przywróć' : 'Ukryj'}" aria-label="${l.hidden ? 'Przywróć' : 'Ukryj'}">${l.hidden ? '↺' : '✕'}</button>
           ${finder.isWeb ? `<button class="icon-btn tolist ${window.lists && window.lists.has(l.id) ? 'on' : ''}" title="${window.lists && window.lists.has(l.id) ? 'Usuń ze wspólnej listy' : 'Dodaj do wspólnej listy'}">${window.lists && window.lists.has(l.id) ? '✓' : '+'}</button>` : ''}
-          <button class="icon-btn open" title="Otwórz w przeglądarce">↗</button>
+          <button class="icon-btn open" title="Otwórz ogłoszenie na portalu" aria-label="Otwórz ogłoszenie na portalu">↗</button>
         </span>
       </div>
     </div>
@@ -647,11 +726,13 @@ function closeDrawer() {
 }
 window.addEventListener('popstate', () => {
   state.drawerHist = false;
+  state.sheetHist = false;
+  if (filtersOpen()) { hideFilters(); return; }
   if ($('modal')) closeModal();
   hideDrawer();
 });
 // A reload while a listing was open leaves a stale history entry: drop its marker.
-if (history.state && history.state.drawer) history.replaceState(null, '');
+if (history.state && (history.state.drawer || history.state.sheet)) history.replaceState(null, '');
 
 async function loadDetails(l) {
   l.detailsLoading = true;
@@ -660,7 +741,7 @@ async function loadDetails(l) {
   if (updated && idx >= 0) state.listings[idx] = updated;
   else l.detailsLoading = false;
   if (state.selectedId === l.id) openDrawer(l.id, { keepIndex: true });
-  render();
+  render({ keep: true });
 }
 
 function galleryStep(dir) {
@@ -677,7 +758,7 @@ async function flag(id, key, value) {
   if (!updated) return;
   const idx = state.listings.findIndex(x => x.id === id);
   if (idx >= 0) state.listings[idx] = updated;
-  render();
+  render({ keep: true });
   if (state.selectedId === id) openDrawer(id);
 }
 
@@ -771,7 +852,7 @@ async function init() {
     if (detail.user && !state.authToastShown) { state.authToastShown = true; toast('Zalogowano: ' + (detail.user.name || detail.user.email) + '. Ulubione zapisują się na koncie.'); }
   };
   document.addEventListener('cloud:auth', e => onAuth(e.detail));
-  document.addEventListener('cloud:merged', async () => { state.settings = await finder.getSettings(); applyFiltersToUI(state.settings.filters); if (state.listings.length) render(); });
+  document.addEventListener('cloud:merged', async () => { state.settings = await finder.getSettings(); applyFiltersToUI(state.settings.filters); if (state.listings.length) render({ keep: true }); });
   initGate();
   if (window.cloudAuth) onAuth(window.cloudAuth);
   $('progress').hidden = false;
@@ -783,7 +864,7 @@ async function init() {
   if (finder.isWeb) { const c = {}; state.listings.forEach(l => { c[l.source] = (c[l.source] || 0) + 1; }); Object.keys(c).forEach(id => { state.status[id] = { status: 'done', count: c[id] }; }); renderSourceStatus(); }
 
   // Filter inputs
-  ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'district', 'keyword'].forEach(id => $(id).addEventListener('input', onFilterChange));
+  ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'district', 'keyword'].forEach(id => $(id).addEventListener('input', onFilterInput));
   ['onlyPrivate', 'hideSeekers'].forEach(id => $(id).addEventListener('change', onFilterChange));
   $('pages').addEventListener('input', e => { $('pagesVal').textContent = e.target.value; scheduleSave(); });
   $('fbScrolls').addEventListener('input', e => { $('fbScrollsVal').textContent = e.target.value; scheduleSave(); });
@@ -791,11 +872,14 @@ async function init() {
   $('roomsChips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; b.classList.toggle('active'); onFilterChange(); });
   $('viewSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('viewSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); onFilterChange(); });
   $('sort').addEventListener('change', onFilterChange);
-  $('quick').addEventListener('input', e => { state.quick = e.target.value; render(); });
+  const quickRender = debounce(() => render(), 150);
+  $('quick').addEventListener('input', e => { state.quick = e.target.value; quickRender(); });
+  $('quick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.v; $('tabs').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); render(); });
 
   // Results interactions
   $('results').addEventListener('click', e => {
+    if (e.target.closest('#moreBtn')) return renderMore();
     const card = e.target.closest('.card'); if (!card) return;
     const id = card.dataset.id;
     const live = state.listings.find(x => x.id === id);
@@ -820,22 +904,29 @@ async function init() {
     const id = ta.closest('.list-extras').dataset.id;
     clearTimeout(noteTimer); noteTimer = setTimeout(() => window.lists.setNote(id, ta.value).catch(err => toast(err.message)), 600);
   });
-  document.addEventListener('lists:changed', () => { if (document.activeElement && document.activeElement.classList.contains('note')) return; renderListsPanel(); render(); });
+  document.addEventListener('lists:changed', () => { if (document.activeElement && document.activeElement.classList.contains('note')) return; renderListsPanel(); render({ keep: true }); });
   renderListsPanel();
+  if (navigator.share && matchMedia('(max-width: 900px)').matches) $('drawerCopy').textContent = 'Udostępnij';
   $('drawerClose').addEventListener('click', closeDrawer);
   $('drawerBody').addEventListener('click', e => {
     const nav = e.target.closest('.gal-nav'); if (nav) return galleryStep(+nav.dataset.dir);
     const th = e.target.closest('.gallery-strip img'); if (th) { gallery.idx = +th.dataset.k; openDrawer(state.selectedId, { keepIndex: true }); }
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') { if ($('modal')) return closeModal(); closeDrawer(); }
+    if (e.key === 'Escape') { if ($('modal')) return closeModal(); if (filtersOpen()) return closeFilters(); closeDrawer(); }
     if (state.selectedId && !$('drawer').hidden && e.target.tagName !== 'INPUT') {
       if (e.key === 'ArrowLeft') galleryStep(-1);
       if (e.key === 'ArrowRight') galleryStep(1);
     }
   });
   $('drawerOpen').addEventListener('click', () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) finder.openExternal(l.url); });
-  $('drawerCopy').addEventListener('click', async () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) { await navigator.clipboard.writeText(l.url); toast('Skopiowano link'); } });
+  $('drawerCopy').addEventListener('click', async () => {
+    const l = state.listings.find(x => x.id === state.selectedId) || listOnly(state.selectedId); if (!l) return;
+    if (navigator.share && matchMedia('(max-width: 900px)').matches) { try { await navigator.share({ title: l.title, url: l.url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(l.url); }
+    catch (_) { const t = document.createElement('textarea'); t.value = l.url; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { /* nothing more we can do */ } t.remove(); }
+    toast('Skopiowano link');
+  });
   $('drawerFav').addEventListener('click', () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) flag(l.id, 'fav', !l.fav); });
   if ($('drawerList')) $('drawerList').addEventListener('click', () => { if (state.selectedId) toggleOnList(state.selectedId); });
   $('drawerHide').addEventListener('click', () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) { flag(l.id, 'hidden', !l.hidden); closeDrawer(); } });
@@ -847,7 +938,24 @@ async function init() {
   $('clearBtn').addEventListener('click', async () => { await finder.clearListings(); state.listings = await finder.getListings(); state.sessionNewIds.clear(); render(); toast('Wyczyszczono (ulubione zostały)'); });
   $('logToggle').addEventListener('click', () => { $('log').hidden = !$('log').hidden; });
 
-  const ft = $('filtersToggle'); if (ft) ft.addEventListener('click', () => document.querySelector('.sidebar').classList.toggle('open'));
+  const ft = $('filtersToggle'); if (ft) ft.addEventListener('click', () => (filtersOpen() ? closeFilters() : openFilters()));
+  $('filtersClose').addEventListener('click', closeFilters);
+  $('filtersReset').addEventListener('click', resetFilters);
+  // Gallery: swipe left/right on phones
+  let swipe = null;
+  $('drawerBody').addEventListener('touchstart', e => { if (!e.target.closest('.gallery-main') || e.touches.length !== 1) { swipe = null; return; } swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  $('drawerBody').addEventListener('touchend', e => {
+    if (!swipe) return;
+    const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y; swipe = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) galleryStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  // Expired portal photos: show the placeholder instead of a broken image icon.
+  document.addEventListener('error', e => {
+    const img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    if (img.closest('.card .thumb')) img.outerHTML = NOIMG;
+    else if (img.closest('.gallery-strip')) img.style.display = 'none';
+  }, true);
   $('applyBtn').addEventListener('click', applyFilters);
   ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'district', 'keyword'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyFilters(); } }));
   // Facebook

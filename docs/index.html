@@ -2,7 +2,13 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WynajemRadar">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,10 +31,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=202609271816">
-  <link rel="stylesheet" href="components.css?v=202609271816">
-  <link rel="stylesheet" href="themes.css?v=202609271816">
-  <script src="theme.js?v=202609271816"></script>
+  <link rel="stylesheet" href="styles.css?v=202612281600">
+  <link rel="stylesheet" href="components.css?v=202612281600">
+  <link rel="stylesheet" href="themes.css?v=202612281600">
+  <link rel="stylesheet" href="mobile.css?v=202612281600">
+  <script src="theme.js?v=202612281600"></script>
   <script>
     // Before anything renders: returning users get a neutral loading screen instead of the welcome page,
     // everyone else sees the welcome page immediately (no flash of the app underneath).
@@ -81,7 +88,12 @@
   <h1 class="sr-only">Mieszkania i pokoje do wynajęcia w Krakowie – ogłoszenia z OLX, Otodom, Morizon, Gratka i Nieruchomosci-online</h1>
   <p class="sr-only">WynajemRadar zbiera co godzinę aktualne oferty wynajmu z największych portali i pokazuje je w jednym miejscu. Filtruj po cenie, metrażu, liczbie pokoi, dzielnicy Krakowa i słowach kluczowych, zapisuj ulubione i śledź nowe ogłoszenia. <a href="lista.html">Pełna lista ogłoszeń</a>.</p>
   <div class="layout">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Filtry">
+      <div class="sheet-head mobile-only">
+        <button id="filtersClose" class="icon-btn sheet-x" aria-label="Zamknij filtry"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        <b>Filtry</b>
+        <button id="filtersReset" class="link-btn">Wyczyść</button>
+      </div>
       <section class="panel">
         <h3>Rodzaj</h3>
         <div class="segmented" id="typeSeg">
@@ -94,18 +106,18 @@
       <section class="panel">
         <h3>Cena <span class="hint">zł / mies.</span></h3>
         <div class="range">
-          <label><span>od</span><input id="priceMin" type="number" min="0" step="100" placeholder="1500"></label>
+          <label><span>od</span><input id="priceMin" type="number" inputmode="numeric" min="0" step="100" placeholder="1500"></label>
           <span class="range-sep">–</span>
-          <label><span>do</span><input id="priceMax" type="number" min="0" step="100" placeholder="4000"></label>
+          <label><span>do</span><input id="priceMax" type="number" inputmode="numeric" min="0" step="100" placeholder="4000"></label>
         </div>
       </section>
 
       <section class="panel">
         <h3>Metraż <span class="hint">m²</span></h3>
         <div class="range">
-          <label><span>od</span><input id="areaMin" type="number" min="0" placeholder="30"></label>
+          <label><span>od</span><input id="areaMin" type="number" inputmode="numeric" min="0" placeholder="30"></label>
           <span class="range-sep">–</span>
-          <label><span>do</span><input id="areaMax" type="number" min="0" placeholder="80"></label>
+          <label><span>do</span><input id="areaMax" type="number" inputmode="numeric" min="0" placeholder="80"></label>
         </div>
       </section>
 
@@ -121,13 +133,13 @@
 
       <section class="panel">
         <h3>Dzielnica / okolica</h3>
-        <input id="district" class="input" list="districtList" placeholder="np. Krowodrza, Kazimierz, Ruczaj">
+        <input id="district" class="input" enterkeyhint="search" list="districtList" placeholder="np. Krowodrza, Kazimierz, Ruczaj">
         <datalist id="districtList"></datalist>
       </section>
 
       <section class="panel">
         <h3>Słowa kluczowe <span class="hint">w tytule i opisie</span></h3>
-        <input id="keyword" class="input" placeholder="np. balkon, zwierzęta, garaż">
+        <input id="keyword" class="input" enterkeyhint="search" placeholder="np. balkon, zwierzęta, garaż">
         <p class="help">Rozdziel przecinkami. Pierwsze słowo trafia też do wyszukiwarki OLX i Otodom, wszystkie są sprawdzane lokalnie w treści ogłoszeń i postów.</p>
       </section>
 
@@ -174,7 +186,7 @@
 
     <main class="content">
       <div class="toolbar">
-        <button id="filtersToggle" class="btn btn-ghost btn-sm mobile-only">Filtry</button>
+        <button id="filtersToggle" class="btn btn-ghost btn-sm mobile-only filters-toggle" aria-label="Filtry"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>Filtry</span><span class="filter-count" id="filterCount" hidden></span></button>
         <div class="tabs" id="tabs">
           <button data-v="all" class="active">Wszystkie <span class="count" id="cntAll">0</span></button>
           <button data-v="new">Nowe <span class="count" id="cntNew">0</span></button>
@@ -182,8 +194,9 @@
           <button data-v="hidden">Ukryte <span class="count" id="cntHidden">0</span></button>
           <button data-v="list" class="web-only" id="tabList">Wspólna lista <span class="count" id="cntList">0</span></button>
         </div>
+        <div class="result-info" id="resultInfo"></div>
         <div class="toolbar-right">
-          <input id="quick" class="input input-sm" placeholder="Szybkie filtrowanie wyników…">
+          <input id="quick" class="input input-sm" type="search" enterkeyhint="search" placeholder="Szukaj w wynikach…" aria-label="Szukaj w wynikach">
           <select id="sort" class="select">
             <option value="newest">Najnowsze</option>
             <option value="priceAsc">Cena rosnąco</option>
@@ -238,12 +251,12 @@
   <div id="log" class="log" hidden></div>
   <div id="toast" class="toast" hidden></div>
 
-  <script src="firebase-config.js?v=202609271816"></script>
-  <script src="web.js?v=202609271816"></script>
-  <script type="module" src="auth.js?v=202609271816"></script>
-  <script type="module" src="lists.js?v=202609271816"></script>
-  <script type="module" src="admin.js?v=202609271816"></script>
-  <script type="module" src="addlink.js?v=202609271816"></script>
-  <script src="app.js?v=202609271816"></script>
+  <script src="firebase-config.js?v=202612281600"></script>
+  <script src="web.js?v=202612281600"></script>
+  <script type="module" src="auth.js?v=202612281600"></script>
+  <script type="module" src="lists.js?v=202612281600"></script>
+  <script type="module" src="admin.js?v=202612281600"></script>
+  <script type="module" src="addlink.js?v=202612281600"></script>
+  <script src="app.js?v=202612281600"></script>
 </body>
 </html>

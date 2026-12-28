@@ -49,7 +49,9 @@ function parseCard(c, type, opts = MORIZON_OPTS) {
   const areaM = c.info.match(/(\d+(?:[.,]\d+)?)\s*m²/);
   const roomsM = c.info.match(/(\d+)\s*pok/);
   const parts = address.split(',').map(s => s.trim());
-  const district = parts.length >= 3 ? parts[parts.length - 3] : guessDistrict(address + ' ' + c.title);
+  // The address line sometimes carries a piece of the ad title ("Mieszkanie do wynajęcia") where the district should be.
+  let district = parts.length >= 3 ? parts[parts.length - 3] : '';
+  if (!district || /(wynaj|mieszkan|kawaler|apartament|pok(oj|ój|oje|oi)\b|^\d)/i.test(district)) district = guessDistrict(address + ' ' + c.title);
   return {
     id: opts.source + ':' + ((url.match(opts.idRe) || [])[1] || url),
     source: opts.source,
