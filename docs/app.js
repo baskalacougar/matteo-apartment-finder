@@ -189,6 +189,11 @@ const onSharedList = l => !!(finder.isWeb && window.lists && window.lists.has(l.
 function passesFilters(l, f, kwTerms) {
   if (l.hidden && state.tab !== 'hidden') return false;
   if (!l.hidden && state.tab === 'hidden') return false;
+  if (state.tab === 'ai') {                       // hand-picked by photos: filters don't apply here, only the quick search
+    if (!l.ai || onSharedList(l)) return false;
+    const q = fold(state.quick).trim();
+    return !q || fold([l.title, l.description, l.district, l.ai.note].join(' ')).includes(stem(q));
+  }
   if ((state.tab === 'all' || state.tab === 'new') && onSharedList(l)) return false;
   if (state.tab === 'fav' && !l.fav) return false;
   if (state.tab === 'new' && !isNew(l)) return false;
@@ -302,15 +307,16 @@ function render(opts = {}) {
   updateFilterBadge(f);
   const kwTerms = terms(f.keyword);
   const all = state.listings;
-  const counts = { all: 0, new: 0, fav: 0, hidden: 0 };
+  const counts = { all: 0, new: 0, fav: 0, hidden: 0, ai: 0 };
   for (const l of all) {
     if (l.hidden) { counts.hidden++; continue; }
     if (l.fav) counts.fav++;
     if (onSharedList(l)) continue;
+    if (l.ai) counts.ai++;
     counts.all++;
     if (isNew(l)) counts.new++;
   }
-  $('cntAll').textContent = counts.all; $('cntNew').textContent = counts.new; $('cntFav').textContent = counts.fav; $('cntHidden').textContent = counts.hidden;
+  $('cntAll').textContent = counts.all; $('cntNew').textContent = counts.new; $('cntFav').textContent = counts.fav; $('cntHidden').textContent = counts.hidden; if ($('cntAi')) $('cntAi').textContent = counts.ai;
   $('cntNew').classList.toggle('has', counts.new > 0);
 
   const view = $('viewSeg').querySelector('.active').dataset.v;
@@ -331,6 +337,8 @@ function render(opts = {}) {
   }
   if ($('cntList') && window.lists) $('cntList').textContent = Object.keys(window.lists.state.items).length;
   visible = sortListings(all.filter(l => passesFilters(l, f, kwTerms)), $('sort').value, f);
+  $('sort').style.visibility = state.tab === 'ai' ? 'hidden' : '';   // this tab has its own order
+  if (state.tab === 'ai') { const w = l => l.ai.score + (l.ai.garage ? 1 : 0); visible.sort((a, b) => w(b) - w(a)); }   // looks first, an underground garage is worth one point
   state.kwTerms = kwTerms;
   state.shown = opts.keep ? Math.min(Math.max(state.shown || 0, PAGE_SIZE), visible.length) : Math.min(PAGE_SIZE, visible.length);
   res.innerHTML = visible.slice(0, state.shown).map(l => cardHtml(l, kwTerms)).join('') + moreHtml();
@@ -347,7 +355,7 @@ function render(opts = {}) {
 /** "Szukaj": apply filters, close the filter panel on phones and jump to the results. */
 function applyFilters() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-  if (['list', 'hidden'].includes(state.tab)) { const all = $('tabs').querySelector('[data-v=all]'); if (all) all.click(); }
+  if (['list', 'hidden', 'ai'].includes(state.tab)) { const all = $('tabs').querySelector('[data-v=all]'); if (all) all.click(); }
   scheduleSave(); render();
   const phone = filtersOpen();
   if (phone) closeFilters();
@@ -386,14 +394,14 @@ function cardHtml(l, kwTerms) {
   <article class="card ${isNew(l) ? 'is-new' : ''}" data-id="${esc(l.id)}">
     <div class="thumb">
       ${media}
-      <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}</div>
+      <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}${l.ai ? `<span class="badge ai">✨ ${l.ai.score}/10</span>${l.ai.garage ? `<span class="badge ai" title="Garaż podziemny, płatny dodatkowo">🚗 garaż +${l.ai.garage} zł</span>` : ''}` : ''}</div>
       ${allImgs.length > 1 ? `<span class="photo-count"><span class="pc-i">1</span> / ${allImgs.length}</span>` : ''}
     </div>
     <div class="body">
       <div class="price">${fmtPrice(l.price)} ${ppm}</div>
       <div class="title">${highlight(l.title, kwTerms)}</div>
       ${meta.length ? `<div class="meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}</div>` : ''}
-      ${l.description ? `<div class="desc">${highlight(l.description.slice(0, 220), kwTerms)}</div>` : ''}
+      ${l.ai && state.tab === 'ai' ? `<div class="ai-note">${esc(l.ai.note)}</div>` : l.description ? `<div class="desc">${highlight(l.description.slice(0, 220), kwTerms)}</div>` : ''}
       <div class="foot">
         <span title="${esc(l.postedText || '')}">${esc(relTime(l))} · ${src}</span>
         <span class="actions">
@@ -719,6 +727,7 @@ function openDrawer(id, { keepIndex = false } = {}) {
     <div class="price">${fmtPrice(l.price)}${l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : ''}</div>
     <div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
     ${features}
+    ${l.ai ? `<div class="ai-note"><b>✨ Ocena AI: ${l.ai.score}/10.</b> ${esc(l.ai.note)}${l.ai.garage ? ` Garaż podziemny +${l.ai.garage} zł/mies.${l.total ? `, razem ${fmtNum(l.total + l.ai.garage)} zł.` : ''}` : ''}</div>` : ''}
     ${loading}
     ${l.description ? `<div class="text">${highlight(l.description, kwTerms)}</div>` : (l.detailsLoading ? '' : '<p class="help">Brak opisu w tym ogłoszeniu.</p>')}
     <p class="help" style="margin-top:10px;word-break:break-all;color:var(--muted);font-size:11.5px">${esc(l.url)}</p>`;

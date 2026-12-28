@@ -32,9 +32,10 @@
   const cloudSave = () => { if (window.cloudSync && window.cloudSync.user) window.cloudSync.save({ flags, filters: settings.filters }); };
   const bust = () => '?t=' + Math.floor(Date.now() / 60000);
   async function loadData() {
-    const [l, m] = await Promise.all([
+    const [l, m, ai] = await Promise.all([
       fetch('data/listings.json' + bust()).then(r => r.ok ? r.json() : []).catch(() => []),
-      fetch('data/meta.json' + bust()).then(r => r.ok ? r.json() : null).catch(() => null)
+      fetch('data/meta.json' + bust()).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch('ai-picks.json' + bust()).then(r => r.ok ? r.json() : null).catch(() => null)
     ]);
     meta = m;
     const now = new Date().toISOString();
@@ -48,7 +49,7 @@
       if (field) { fees = field; feesSrc = 'portal'; }
       else { const p = parseFees([x.title, x.description].join(' \n '), x.price); if (p) { fees = p.fees; feesSrc = p.none ? 'brak' : p.included ? 'wliczone' : 'opis'; } }
       const total = x.price != null && fees != null ? x.price + fees : null;
-      return { ...x, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
+      return { ...x, ai: (ai && ai.picks && ai.picks[x.id]) || null, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
     });
     LS.set('seen', seen);
     return listings;

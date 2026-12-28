@@ -182,3 +182,11 @@
   .web .drawer { height: 100%; height: 100dvh; }
   .web .drawer-body { -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom; overscroll-behavior-y: contain; }
 }
+
+/* "Wybrane przez AI" */
+.badge.ai { background: #ede9fe; color: #5b21b6; }
+.ai-note { font-size: 13px; line-height: 1.45; color: var(--text-2); background: color-mix(in srgb, #7c3aed 9%, var(--surface)); border-left: 3px solid #7c3aed; border-radius: 6px; padding: 7px 10px; }
+.drawer-body .ai-note { margin-bottom: 14px; font-size: 13.5px; }
+html[data-tone="dark"] .badge.ai, html[data-theme="dark"] .badge.ai { background: #3b2a63; color: #ddd0ff; }
+.badges { flex-wrap: wrap; }
+.badges .badge { white-space: nowrap; }

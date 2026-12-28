@@ -25,6 +25,23 @@ function load() {
   try { return JSON.parse(fs.readFileSync(LISTINGS, 'utf8')); } catch (_) { return []; }
 }
 
+function loadPicks() {
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'ai-picks.json'), 'utf8')).picks || {}; } catch (_) { return {}; }
+}
+/** Drop AI picks whose ad was taken down; the scan itself only sees the newest pages. */
+async function checkPicks(all) {
+  const picks = loadPicks(), gone = new Set();
+  for (const l of all.filter(x => picks[x.id])) {
+    try {
+      const r = await fetch(l.url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' }, signal: AbortSignal.timeout(15000) });
+      if (r.status === 404 || r.status === 410) gone.add(l.id);
+      else if (r.ok) l.lastSeenAt = new Date().toISOString();
+      log('ai', `${l.id}: ${r.status}`);
+    } catch (e) { log('ai', `${l.id}: ${e.message}`); }
+  }
+  return all.filter(l => !gone.has(l.id));
+}
+
 function merge(existing, fresh, runId) {
   const now = new Date().toISOString();
   const byId = new Map(existing.map(l => [l.id, l]));
@@ -46,8 +63,9 @@ function merge(existing, fresh, runId) {
       byId.set(n.id, n); byUrl.set(n.url, n); added++;
     }
   }
-  const cutoff = Date.now() - KEEP_DAYS * 86400e3;
-  const all = [...byId.values()].filter(l => new Date(l.lastSeenAt).getTime() >= cutoff);
+  const cutoff = Date.now() - KEEP_DAYS * 86400e3, picks = loadPicks();
+  // AI picks stay longer: they are checked one by one in checkPicks()
+  const all = [...byId.values()].filter(l => new Date(l.lastSeenAt).getTime() >= cutoff - (picks[l.id] ? 30 * 86400e3 : 0));
   return { all, added };
 }
 
@@ -71,7 +89,8 @@ async function main() {
     }
   }));
 
-  const { all, added } = merge(existing, results, runId);
+  const merged = merge(existing, results, runId), added = merged.added;
+  const all = await checkPicks(merged.all);
   log('app', `zebrano ${results.length}, nowych ${added}, łącznie ${all.length}`);
 
   // Morizon/Gratka ads that picked up photos of other offers: read their own photos again.
