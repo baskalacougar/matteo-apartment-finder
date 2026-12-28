@@ -48,8 +48,10 @@
       const field = portalFee(x);
       if (field) { fees = field; feesSrc = 'portal'; }
       else { const p = parseFees([x.title, x.description].join(' \n '), x.price); if (p) { fees = p.fees; feesSrc = p.none ? 'brak' : p.included ? 'wliczone' : 'opis'; } }
+      const pick = (ai && ai.picks && ai.picks[x.id]) || null;
+      if (pick && pick.fees != null) { fees = pick.fees; feesSrc = fees ? 'opis' : 'wliczone'; }   // read by hand from the ad
       const total = x.price != null && fees != null ? x.price + fees : null;
-      return { ...x, ai: (ai && ai.picks && ai.picks[x.id]) || null, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
+      return { ...x, ai: pick, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
     });
     LS.set('seen', seen);
     return listings;

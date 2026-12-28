@@ -22,6 +22,7 @@ const OTODOM = `(() => {
     const ad = JSON.parse(el.textContent).props.pageProps.ad;
     const ch = {}; for (const c of ad.characteristics || []) ch[c.key] = c.value;
     return {
+      status: ad.status || null,
       description: ad.description || '',
       images: (ad.images || []).map(i => i.url || i.large || i.medium).filter(Boolean),
       floor: ch.floor_no ? String(ch.floor_no).replace('floor_', '').replace('ground_floor', 'parter') : null,
@@ -107,6 +108,7 @@ async function extract(listing) {
     await p.waitFor(`!!document.getElementById('__NEXT_DATA__')`, { timeout: 15000 });
     const d = await p.eval(OTODOM);
     if (!d || d.error) throw new Error('Otodom: nie udało się odczytać ogłoszenia');
+    if (/^(removed|outdated|archived|expired|closed)/i.test(d.status || '')) return { gone: true };   // page of a finished ad: one photo, no text
     return {
       description: stripHtml(d.description),
       images: d.images,

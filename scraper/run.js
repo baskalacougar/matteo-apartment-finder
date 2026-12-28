@@ -42,6 +42,20 @@ async function checkPicks(all) {
   return all.filter(l => !gone.has(l.id));
 }
 
+/** Nieruchomosci-online gives re-uploaded photos new addresses and the old ones return 404: find those ads. */
+async function findDeadPhotos(all) {
+  const dead = [], queue = all.filter(l => l.source === 'nol' && (l.images || []).length && (l.deadTries || 0) < 3);
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let l; (l = queue.pop());) {
+      try {
+        const r = await fetch(l.images[0], { method: 'HEAD', signal: AbortSignal.timeout(10000) });
+        if (r.status === 404 || r.status === 410) dead.push(l);
+      } catch (_) { /* network trouble says nothing about the photo */ }
+    }
+  }));
+  return dead;
+}
+
 function merge(existing, fresh, runId) {
   const now = new Date().toISOString();
   const byId = new Map(existing.map(l => [l.id, l]));
@@ -90,7 +104,7 @@ async function main() {
   }));
 
   const merged = merge(existing, results, runId), added = merged.added;
-  const all = await checkPicks(merged.all);
+  let all = await checkPicks(merged.all);
   log('app', `zebrano ${results.length}, nowych ${added}, łącznie ${all.length}`);
 
   // Morizon/Gratka ads that picked up photos of other offers: read their own photos again.
@@ -113,6 +127,10 @@ async function main() {
   }
   if (broken.length) log('app', `naprawiono zdjęcia: ${repaired}/${broken.length}, nieaktualnych ${gone}`);
 
+  const dead = await findDeadPhotos(all);
+  for (const l of dead) { l.deadTries = (l.deadTries || 0) + 1; l.images = []; l.image = null; }
+  if (dead.length) log('nol', `podmienione zdjęcia do odczytania: ${dead.length}`);
+
   // Enrich newest listings that still lack full data (Morizon/NOL descriptions, missing photos).
   // Otodom's search page only has a ~200-character snippet ending in "...", so every Otodom ad needs its
   // own page for the full description; it gets a separate, larger budget so it doesn't starve the rest.
@@ -121,13 +139,17 @@ async function main() {
   const tries = l => l.enrichTries || (l.enrichTried ? 1 : 0);
   // Otodom ads saved while its photo format was unreadable: fetch their pages again for the photos (2 attempts).
   const needsPhotos = l => l.source === 'otodom' && !(l.images || []).length && (l.photoTries || 0) < 2;
-  const pending = all.filter(l => (!l.detailsFetched && (!l.enrichTried || (l.detailsError && tries(l) < 3))) || needsPhotos(l));
+  // One to three photos usually means only the search-page snippet was saved, or the ad has ended: look once more.
+  const fewPhotos = l => l.source === 'otodom' && (l.images || []).length <= 3 && !l.fewTried;
+  const pending = all.filter(l => !dead.includes(l)).filter(l => (!l.detailsFetched && (!l.enrichTried || (l.detailsError && tries(l) < 3))) || needsPhotos(l) || fewPhotos(l));
   const todo = [
+    ...dead,
     ...pending.filter(l => l.source === 'otodom').sort(newest).slice(0, ENRICH_OTODOM),
     ...pending.filter(l => l.source !== 'otodom').sort(newest).slice(0, ENRICH_PER_RUN)
   ];
   let enriched = 0;
   for (const l of todo) {
+    if (fewPhotos(l)) l.fewTried = true;
     if (needsPhotos(l)) l.photoTries = (l.photoTries || 0) + 1;
     try {
       Object.assign(l, await details.fetchDetails(l), { enrichTried: true, enrichTries: tries(l) + 1, detailsError: undefined });
@@ -140,6 +162,8 @@ async function main() {
     await new Promise(r => setTimeout(r, 300 + Math.random() * 400));   // be gentle with the portals
   }
   log('app', `uzupełniono szczegóły: ${enriched}/${todo.length}`);
+  const ended = all.filter(l => l.gone).length;
+  if (ended) { all = all.filter(l => !l.gone); log('app', `usunięto zakończone ogłoszenia: ${ended}`); }
 
   all.sort((a, b) => new Date(b.postedAt || b.firstSeenAt) - new Date(a.postedAt || a.firstSeenAt));
   fs.mkdirSync(DATA_DIR, { recursive: true });

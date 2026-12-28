@@ -338,7 +338,7 @@ function render(opts = {}) {
   if ($('cntList') && window.lists) $('cntList').textContent = Object.keys(window.lists.state.items).length;
   visible = sortListings(all.filter(l => passesFilters(l, f, kwTerms)), $('sort').value, f);
   $('sort').style.visibility = state.tab === 'ai' ? 'hidden' : '';   // this tab has its own order
-  if (state.tab === 'ai') { const w = l => l.ai.score + (l.ai.garage ? 1 : 0); visible.sort((a, b) => w(b) - w(a)); }   // looks first, an underground garage is worth one point
+  if (state.tab === 'ai') { const w = l => l.ai.score + (l.ai.garage != null ? 1 : 0); visible.sort((a, b) => w(b) - w(a)); }   // looks first, an underground garage is worth one point
   state.kwTerms = kwTerms;
   state.shown = opts.keep ? Math.min(Math.max(state.shown || 0, PAGE_SIZE), visible.length) : Math.min(PAGE_SIZE, visible.length);
   res.innerHTML = visible.slice(0, state.shown).map(l => cardHtml(l, kwTerms)).join('') + moreHtml();
@@ -394,7 +394,7 @@ function cardHtml(l, kwTerms) {
   <article class="card ${isNew(l) ? 'is-new' : ''}" data-id="${esc(l.id)}">
     <div class="thumb">
       ${media}
-      <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}${l.ai ? `<span class="badge ai">✨ ${l.ai.score}/10</span>${l.ai.garage ? `<span class="badge ai" title="Garaż podziemny, płatny dodatkowo">🚗 garaż +${l.ai.garage} zł</span>` : ''}` : ''}</div>
+      <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}${l.ai ? `<span class="badge ai">✨ ${l.ai.score}/10</span>${l.ai.garage != null ? `<span class="badge ai" title="Garaż podziemny">🚗 garaż${l.ai.garage === 0 ? ' w cenie' : l.ai.garage > 0 ? ` +${l.ai.garage} zł` : ''}</span>` : ''}` : ''}</div>
       ${allImgs.length > 1 ? `<span class="photo-count"><span class="pc-i">1</span> / ${allImgs.length}</span>` : ''}
     </div>
     <div class="body">
@@ -727,7 +727,7 @@ function openDrawer(id, { keepIndex = false } = {}) {
     <div class="price">${fmtPrice(l.price)}${l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : ''}</div>
     <div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
     ${features}
-    ${l.ai ? `<div class="ai-note"><b>✨ Ocena AI: ${l.ai.score}/10.</b> ${esc(l.ai.note)}${l.ai.garage ? ` Garaż podziemny +${l.ai.garage} zł/mies.${l.total ? `, razem ${fmtNum(l.total + l.ai.garage)} zł.` : ''}` : ''}</div>` : ''}
+    ${l.ai ? `<div class="ai-note"><b>✨ Ocena AI: ${l.ai.score}/10.</b> ${esc(l.ai.note)}${l.ai.garage > 0 ? ` Garaż podziemny +${l.ai.garage} zł/mies.${l.total ? `, razem ${fmtNum(l.total + l.ai.garage)} zł.` : ''}` : ''}</div>` : ''}
     ${loading}
     ${l.description ? `<div class="text">${highlight(l.description, kwTerms)}</div>` : (l.detailsLoading ? '' : '<p class="help">Brak opisu w tym ogłoszeniu.</p>')}
     <p class="help" style="margin-top:10px;word-break:break-all;color:var(--muted);font-size:11.5px">${esc(l.url)}</p>`;
