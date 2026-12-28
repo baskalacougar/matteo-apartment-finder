@@ -360,13 +360,19 @@ function cardHtml(l, kwTerms) {
   if (l.floor) meta.push(`piętro ${l.floor}`);
   const ppm = feesSmall(l) || (l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : '');
   const src = l.source === 'facebook' ? (l.group ? esc(l.group).slice(0, 34) : 'Facebook') : (SOURCE_NAME[l.source] || 'Link');
-  const imgs = imagesOf(l);
+  const allImgs = imagesOf(l);
+  const imgs = allImgs.slice(0, 15);
+  // Several photos: a swipeable strip (scroll-snap) right on the card, arrows on hover for mouse users.
+  const media = imgs.length > 1
+    ? `<div class="slides">${imgs.map(u => `<div class="slide"><img src="${esc(u)}" loading="lazy" decoding="async" alt=""></div>`).join('')}</div>
+       <button class="slide-nav prev" data-dir="-1" aria-label="Poprzednie zdjęcie">‹</button><button class="slide-nav next" data-dir="1" aria-label="Następne zdjęcie">›</button>`
+    : (imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy" decoding="async" alt="">` : NOIMG);
   return `
   <article class="card ${isNew(l) ? 'is-new' : ''}" data-id="${esc(l.id)}">
     <div class="thumb">
-      ${imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy" decoding="async" alt="">` : NOIMG}
+      ${media}
       <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}</div>
-      ${imgs.length > 1 ? `<span class="photo-count">${imgs.length} zdj.</span>` : ''}
+      ${allImgs.length > 1 ? `<span class="photo-count"><span class="pc-i">1</span> / ${allImgs.length}</span>` : ''}
     </div>
     <div class="body">
       <div class="price">${fmtPrice(l.price)} ${ppm}</div>
@@ -894,6 +900,14 @@ async function init() {
   // Results interactions
   $('results').addEventListener('click', e => {
     if (e.target.closest('#moreBtn')) return renderMore();
+    const nav = e.target.closest('.slide-nav');
+    if (nav) {
+      const s = nav.parentElement.querySelector('.slides'); if (!s) return;
+      const w = s.clientWidth, last = s.scrollWidth - w - 2, dir = +nav.dataset.dir;
+      const to = dir > 0 && s.scrollLeft >= last ? 0 : dir < 0 && s.scrollLeft <= 2 ? s.scrollWidth : s.scrollLeft + dir * w;
+      s.scrollTo({ left: to, behavior: 'smooth' });
+      return;
+    }
     const card = e.target.closest('.card'); if (!card) return;
     const id = card.dataset.id;
     const live = state.listings.find(x => x.id === id);
@@ -901,7 +915,9 @@ async function init() {
     if (e.target.closest('.hide')) return live && flag(id, 'hidden', !live.hidden);
     if (e.target.closest('.tolist')) return toggleOnList(id);
     if (e.target.closest('.open')) { const l = live || Object.values(window.lists ? window.lists.state.items : {}).find(x => x.id === id); return l && finder.openExternal(l.url); }
-    if (live || listOnly(id)) openDrawer(id); else toast('To ogłoszenie zniknęło już z portalu, ale link nadal może działać (↗)');
+    const strip = e.target.closest('.slides');
+    const photo = strip ? Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth)) : 0;
+    if (live || listOnly(id)) { openDrawer(id); if (photo) { gallery.idx = photo; openDrawer(id, { keepIndex: true }); } } else toast('To ogłoszenie zniknęło już z portalu, ale link nadal może działać (↗)');
   });
   // Add a listing from a pasted link (Facebook post, any portal).
   document.addEventListener('click', e => { if (e.target.closest('#addLinkBtn, #addLinkPanel')) { if (window.addFromLink) window.addFromLink.open(); else toast('Chwila, moduł się ładuje'); } });
@@ -963,11 +979,19 @@ async function init() {
     const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y; swipe = null;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) galleryStep(dx < 0 ? 1 : -1);
   }, { passive: true });
+  // Card photo strips: keep the "3 / 8" counter in step with swiping.
+  document.addEventListener('scroll', e => {
+    const s = e.target;
+    if (!s.classList || !s.classList.contains('slides')) return;
+    const pc = s.parentElement.querySelector('.pc-i');
+    if (pc) pc.textContent = Math.round(s.scrollLeft / Math.max(1, s.clientWidth)) + 1;
+  }, { capture: true, passive: true });
   // Expired portal photos: show the placeholder instead of a broken image icon.
   document.addEventListener('error', e => {
     const img = e.target;
     if (!img || img.tagName !== 'IMG') return;
-    if (img.closest('.card .thumb')) img.outerHTML = NOIMG;
+    if (img.closest('.card .slide')) img.outerHTML = NOIMG;
+    else if (img.closest('.card .thumb')) img.outerHTML = NOIMG;
     else if (img.closest('.gallery-strip')) img.style.display = 'none';
   }, true);
   $('applyBtn').addEventListener('click', applyFilters);

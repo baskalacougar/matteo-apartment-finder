@@ -15,6 +15,17 @@ input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .btn:focus-visible, .icon-btn:focus-visible { outline-offset: 1px; }
 
+/* Photo carousel on cards */
+.card .thumb .slides { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.card .thumb .slides::-webkit-scrollbar { display: none; }
+.card .thumb .slide { position: relative; flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; background: var(--surface-2); }
+.card .thumb .slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .thumb .badges, .card .thumb .photo-count { z-index: 2; pointer-events: none; }
+.slide-nav { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 34px; height: 34px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.92); color: #14201a; font-size: 21px; line-height: 1; display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow-sm); opacity: 0; transition: opacity .15s; }
+.slide-nav.prev { left: 8px; } .slide-nav.next { right: 8px; }
+.card:hover .slide-nav, .slide-nav:focus-visible { opacity: 1; }
+@media (hover: none) { .slide-nav { display: none; } }
+
 /* Fees next to the price */
 .card .price small.fees { color: var(--text-2); font-weight: 500; }
 .card .price small.fees b { color: var(--green-ink); font-weight: 700; }
@@ -68,6 +79,16 @@ input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
   .web .results.grid { grid-template-columns: 1fr; gap: 12px; padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); }
   .web .card .thumb { height: auto; aspect-ratio: 16 / 10; }
   .web .card:hover { transform: none; }
+  /* Signed in: logo + compact account buttons, nothing spills off screen */
+  .titlebar { gap: 8px; }
+  .titlebar .brand { min-width: 0; flex: 1 1 auto; }
+  .titlebar .brand-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .titlebar-actions { flex: 0 0 auto; gap: 6px; }
+  .titlebar:has(.auth-box .pill) .brand-name { display: none; }
+  .web .auth-box .pill .pill-text, #adminBtn span { display: none; }
+  .web .auth-box .pill { padding: 4px; min-height: 40px; min-width: 40px; justify-content: center; }
+  .web .auth-box .pill .avatar { width: 30px; height: 30px; }
+  .titlebar-actions .btn { min-height: 40px; padding: 0 11px; }
   .web .card .body { padding: 12px 14px 8px; gap: 6px; }
   .web .card .price { font-size: 21px; }
   .web .card .title { font-size: 15px; }
