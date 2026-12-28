@@ -176,7 +176,9 @@
 }
 /* Phones: while a listing is open, the list underneath must not take the scroll gestures (MIUI/Android). */
 @media (max-width: 900px) {
-  html.drawer-open, html.drawer-open body { overflow: hidden !important; }
+  html.drawer-open { overflow: hidden !important; }
+  /* body must keep its full height, otherwise the page collapses and the list loses its position */
+  html.drawer-open body { overflow: visible !important; height: auto; }
   .web .drawer { height: 100%; height: 100dvh; }
   .web .drawer-body { -webkit-overflow-scrolling: touch; touch-action: pan-y pinch-zoom; overscroll-behavior-y: contain; }
 }

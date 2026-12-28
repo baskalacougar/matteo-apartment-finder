@@ -724,9 +724,10 @@ function openDrawer(id, { keepIndex = false } = {}) {
     // Fresh open: remember where the list was, and add a history entry so the phone's back button
     // closes the listing instead of leaving the site.
     state.listScroll = scrollPositions();
+    // History entry first, while the page is still at its real scroll position (Safari stores it with the entry).
+    if (finder.isWeb && !(history.state && history.state.drawer)) { history.pushState({ drawer: true }, ''); state.drawerHist = true; }
     document.documentElement.classList.add('drawer-open');
     $('drawerBody').scrollTop = 0;
-    if (finder.isWeb && !(history.state && history.state.drawer)) { history.pushState({ drawer: true }, ''); state.drawerHist = true; }
   }
   $('drawer').hidden = false;
 }
@@ -743,6 +744,10 @@ function restoreScroll(p) {
     const content = document.querySelector('.content'); if (content) content.scrollTop = p.content;
   };
   apply(); requestAnimationFrame(apply);
+  // Safari may move the page itself shortly after "back": put it back, unless the user already started scrolling.
+  const timers = [60, 200, 400].map(ms => setTimeout(apply, ms));
+  const stop = () => timers.forEach(clearTimeout);
+  ['touchstart', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, stop, { once: true, passive: true }));
 }
 function hideDrawer() {
   if ($('drawer').hidden) return;
@@ -755,6 +760,8 @@ function closeDrawer() {
   state.drawerHist = false;
   hideDrawer();
 }
+// We restore the list position ourselves; the browser's own attempt sent iPhones to the top.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 window.addEventListener('popstate', () => {
   state.drawerHist = false;
   state.sheetHist = false;

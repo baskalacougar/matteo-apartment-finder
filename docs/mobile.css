@@ -111,7 +111,8 @@ input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
     transform: translateY(100%); visibility: hidden; transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .26s;
   }
   .web .sidebar.open { transform: none; visibility: visible; transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s; }
-  html.sheet-open, html.sheet-open body { overflow: hidden !important; }
+  html.sheet-open { overflow: hidden !important; }
+  html.sheet-open body { overflow: visible !important; height: auto; }
   .web .sidebar .sheet-head {
     display: flex !important; align-items: center; justify-content: space-between; gap: 8px;
     position: sticky; top: 0; z-index: 4; margin: 0 -14px 12px; padding: 8px 10px;
