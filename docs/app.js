@@ -52,6 +52,7 @@ function filtersFromUI() {
     district: $('district').value.trim(),
     keyword: $('keyword').value.trim(),
     onlyPrivate: $('onlyPrivate').checked,
+    includeFees: $('includeFees').checked,
     hideSeekers: $('hideSeekers').checked,
     pages: +$('pages').value,
     fbScrolls: +$('fbScrolls').value,
@@ -67,6 +68,7 @@ function applyFiltersToUI(f) {
   $('district').value = f.district || '';
   $('keyword').value = f.keyword || '';
   $('onlyPrivate').checked = !!f.onlyPrivate;
+  $('includeFees').checked = f.includeFees !== false;
   $('hideSeekers').checked = f.hideSeekers !== false;
   $('pages').value = f.pages || 2; $('pagesVal').textContent = $('pages').value;
   $('fbScrolls').value = f.fbScrolls || 6; $('fbScrollsVal').textContent = $('fbScrolls').value;
@@ -125,7 +127,7 @@ function closeFilters() {
 function resetFilters() {
   applyFiltersToUI({
     type: 'mieszkanie', priceMin: '', priceMax: '', areaMin: '', areaMax: '', rooms: [], district: '', keyword: '',
-    onlyPrivate: false, hideSeekers: true, pages: +$('pages').value, fbScrolls: +$('fbScrolls').value,
+    onlyPrivate: false, hideSeekers: true, includeFees: true, pages: +$('pages').value, fbScrolls: +$('fbScrolls').value,
     sources: Object.fromEntries(SOURCES.map(x => [x.id, true]))
   });
   onFilterChange();
@@ -190,7 +192,8 @@ function passesFilters(l, f, kwTerms) {
   if ((f.sources || {})[l.source] === false) return false;   // unknown (newly added) sources stay visible
   if (f.type !== 'all' && l.type && l.type !== f.type) return false;
   const pMin = num(f.priceMin), pMax = num(f.priceMax);
-  if (l.price != null) { if (pMin && l.price < pMin) return false; if (pMax && l.price > pMax) return false; }
+  const cost = effPrice(l, f);
+  if (cost != null) { if (pMin && cost < pMin) return false; if (pMax && cost > pMax) return false; }
   const aMin = num(f.areaMin), aMax = num(f.areaMax);
   if (l.area != null && l.type !== 'pokoj') { if (aMin && l.area < aMin) return false; if (aMax && l.area > aMax) return false; }
   if (f.rooms && f.rooms.length && l.rooms != null && l.type !== 'pokoj') {
@@ -218,12 +221,21 @@ function passesFilters(l, f, kwTerms) {
   return true;
 }
 
-function sortListings(arr, mode) {
+/** Price used for filtering and sorting: rent + fees when the user wants the real monthly cost. */
+const effPrice = (l, f) => (f.includeFees !== false && l.total != null ? l.total : l.price);
+const fmtNum = n => new Intl.NumberFormat('pl-PL').format(n);
+function feesSmall(l) {
+  if (l.feesSrc === 'wliczone') return '<small>opłaty wliczone</small>';
+  if (l.fees > 0) return `<small class="fees">+ ${fmtNum(l.fees)} zł opłaty = <b>${fmtNum(l.total)} zł</b></small>`;
+  if (l.price && l.type !== 'pokoj' && l.fees == null) return '<small class="fees-unknown" title="Ogłoszenie nie podaje czynszu administracyjnego">+ opłaty?</small>';
+  return '';
+}
+function sortListings(arr, mode, f = {}) {
   const ts = l => new Date(l.postedAt || l.firstSeenAt).getTime() || 0;
   const cmp = {
     newest: (a, b) => ts(b) - ts(a),
-    priceAsc: (a, b) => (a.price ?? 1e9) - (b.price ?? 1e9),
-    priceDesc: (a, b) => (b.price ?? -1) - (a.price ?? -1),
+    priceAsc: (a, b) => (effPrice(a, f) ?? 1e9) - (effPrice(b, f) ?? 1e9),
+    priceDesc: (a, b) => (effPrice(b, f) ?? -1) - (effPrice(a, f) ?? -1),
     areaDesc: (a, b) => (b.area ?? -1) - (a.area ?? -1),
     ppm: (a, b) => ((a.price && a.area) ? a.price / a.area : 1e9) - ((b.price && b.area) ? b.price / b.area : 1e9)
   }[mode] || ((a, b) => ts(b) - ts(a));
@@ -313,7 +325,7 @@ function render(opts = {}) {
     return;
   }
   if ($('cntList') && window.lists) $('cntList').textContent = Object.keys(window.lists.state.items).length;
-  visible = sortListings(all.filter(l => passesFilters(l, f, kwTerms)), $('sort').value);
+  visible = sortListings(all.filter(l => passesFilters(l, f, kwTerms)), $('sort').value, f);
   state.kwTerms = kwTerms;
   state.shown = opts.keep ? Math.min(Math.max(state.shown || 0, PAGE_SIZE), visible.length) : Math.min(PAGE_SIZE, visible.length);
   res.innerHTML = visible.slice(0, state.shown).map(l => cardHtml(l, kwTerms)).join('') + moreHtml();
@@ -346,7 +358,7 @@ function cardHtml(l, kwTerms) {
   if (l.rooms) meta.push(`${l.rooms} ${l.rooms === 1 ? 'pokój' : l.rooms < 5 ? 'pokoje' : 'pokoi'}`);
   if (l.district) meta.push(l.district);
   if (l.floor) meta.push(`piętro ${l.floor}`);
-  const ppm = l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : (l.extraRent ? `<small>+ ${l.extraRent} zł czynsz</small>` : '');
+  const ppm = feesSmall(l) || (l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : '');
   const src = l.source === 'facebook' ? (l.group ? esc(l.group).slice(0, 34) : 'Facebook') : (SOURCE_NAME[l.source] || 'Link');
   const imgs = imagesOf(l);
   return `
@@ -660,7 +672,9 @@ function openDrawer(id, { keepIndex = false } = {}) {
   $('drawerSource').textContent = (SOURCE_NAME[l.source] || 'Link') + (l.group ? ' · ' + l.group : '');
   $('drawerSource').className = 'badge src-' + l.source;
   const kv = [
-    ['Cena', fmtPrice(l.price) + (l.extraRent ? ` (+ ${l.extraRent} zł czynsz adm.)` : '')],
+    ['Cena', fmtPrice(l.price)],
+    ['Opłaty', l.feesSrc === 'wliczone' ? 'wliczone w cenę (wg opisu)' : l.fees > 0 ? `+ ${fmtNum(l.fees)} zł${l.feesSrc === 'opis' ? ' (z opisu ogłoszenia)' : ''}` : (l.price ? 'nie podano w ogłoszeniu' : null)],
+    ['Razem miesięcznie', l.fees > 0 ? fmtPrice(l.total) : null],
     ['Metraż', l.area ? `${l.area} m²` : '—'],
     ['Pokoje', l.rooms || '—'],
     ['Dzielnica', l.district || '—'],
@@ -865,7 +879,7 @@ async function init() {
 
   // Filter inputs
   ['priceMin', 'priceMax', 'areaMin', 'areaMax', 'district', 'keyword'].forEach(id => $(id).addEventListener('input', onFilterInput));
-  ['onlyPrivate', 'hideSeekers'].forEach(id => $(id).addEventListener('change', onFilterChange));
+  ['onlyPrivate', 'hideSeekers', 'includeFees'].forEach(id => $(id).addEventListener('change', onFilterChange));
   $('pages').addEventListener('input', e => { $('pagesVal').textContent = e.target.value; scheduleSave(); });
   $('fbScrolls').addEventListener('input', e => { $('fbScrollsVal').textContent = e.target.value; scheduleSave(); });
   $('typeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('typeSeg').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); onFilterChange(); });

@@ -10,12 +10,38 @@
   };
   const DEFAULT_FILTERS = {
     type: 'mieszkanie', priceMin: '', priceMax: '', areaMin: '', areaMax: '', rooms: [], district: '', keyword: '',
-    onlyPrivate: false, hideSeekers: true, pages: 2, fbScrolls: 6,
+    onlyPrivate: false, hideSeekers: true, includeFees: true, pages: 2, fbScrolls: 6,
     sources: { olx: true, otodom: true, morizon: true, nol: true, gratka: true, facebook: false }
   };
   let settings = { filters: { ...DEFAULT_FILTERS, ...LS.get('filters', {}) }, sort: LS.get('sort', 'newest'), view: LS.get('view', 'grid'), fbGroups: [] };
   let flags = LS.get('flags', {});          // id -> {fav, hidden}
   let seen = LS.get('seen', {});            // id -> first time this browser saw it
+  /** Monthly fees on top of the rent, read from the ad text. Returns {fees, included} or null. */
+  function parseFees(text, price) {
+    const t = String(text || '').replace(/\u00a0/g, ' ');
+    if (!t) return null;
+    if (/(w\s+tym|wliczon\w*|włącznie\s+z|z\s+wliczonymi|zawiera)\s+(wszystkie\s+)?(opłat|media|czynsz\s+adm)|wszystkie\s+opłaty\s+(wliczone|w\s+cenie)|(cena|kwota)\s+(zawiera|obejmuje)\s+(wszystkie\s+)?(opłat|media)|all\s+inclusive|z\s+(wszystkimi\s+)?(opłatami|mediami)\s+(w\s+cenie|wliczon)/i.test(t)) return { fees: 0, included: true };
+    const NUM = '(\\d{1,2}(?:[ .]\\d{3})|\\d{2,4})(?:[.,]\\d{1,2})?';
+    const QUAL = '(?:czynsz\\w*\\s+(?:administracyjn\\w*|adm\\.?|eksploatacyjn\\w*|do\\s+(?:spółdzielni|wspólnoty|administracji|sm)|dla\\s+(?:spółdzielni|wspólnoty))|opłat\\w*\\s+(?:administracyjn\\w*|eksploatacyjn\\w*|stał\\w*\\s+za\\s+media|za\\s+media|dodatkow\\w*\\s+za\\s+media|licznikow\\w*)|opłat\\w*\\s+adm\\.?|media|admin\\w*)';
+    const res = [
+      // "czynsz administracyjny: ok. 900 zł", "media – 300 zł"
+      new RegExp(QUAL + '[^\\d\\n]{0,25}?' + NUM + '\\s*(?:zł|zl|pln|,-)', 'i'),
+      // "+ opłaty 300 zł/mc", "+ media: ok. 350 zł"
+      new RegExp('\\+\\s*(?:opłat\\w*|media|czynsz\\w*\\s+adm\\w*)\\s*[:\\-–]?\\s*(?:ok\\.?|około)?\\s*' + NUM + '\\s*(?:zł|zl|pln)', 'i'),
+      // "+ ok. 900 PLN opłaty administracyjne", "+ 450 zł czynsz", "+ 300 zł media"
+      new RegExp('\\+\\s*(?:ok\\.?|około|ok)?\\s*' + NUM + '\\s*(?:zł|zl|pln)?\\s*(?:/\\s*mc\\.?|/\\s*mies\\.?|mies\\.?)?\\s*(?:\\(?\\s*)?(?:opłat|czynsz(?!\\s+najmu)|media|admin)', 'i')
+    ];
+    for (const re of res) {
+      const m = t.match(re);
+      if (!m) continue;
+      const v = parseFloat(m[1].replace(/[ .]/g, ''));
+      if (!Number.isFinite(v) || v < 40 || v > 3000) continue;
+      if (price && v >= price) continue;           // a rent amount, not a fee
+      return { fees: Math.round(v), included: false };
+    }
+    return null;
+  }
+
   const BAD_DISTRICT = /(wynaj|mieszkan|kawaler|apartament|pok(oj|ój|oje|oi)\b|^\d)/i;
   let listings = [];
   let meta = null;
@@ -33,7 +59,12 @@
       if (!seen[x.id]) seen[x.id] = x.firstSeenAt || now;
       const f = flags[x.id] || {};
       if (x.district && BAD_DISTRICT.test(x.district)) x.district = null;   // older Morizon rows: title text instead of district
-      return { ...x, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
+      // Real monthly cost: the portal's own "czynsz dodatkowo" field, otherwise what the ad text says.
+      let fees = null, feesSrc = null;
+      if (x.extraRent > 0) { fees = Math.round(x.extraRent); feesSrc = 'portal'; }
+      else { const p = parseFees([x.title, x.description].join(' \n '), x.price); if (p) { fees = p.fees; feesSrc = p.included ? 'wliczone' : 'opis'; } }
+      const total = x.price != null && fees != null ? x.price + fees : null;
+      return { ...x, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
     });
     LS.set('seen', seen);
     return listings;
@@ -76,7 +107,7 @@
     fbLogin: async () => true, fbLogout: async () => ({ loggedIn: false }), fbStatus: async () => ({ loggedIn: false }), fbFindGroup: async () => true,
     openExternal: async url => { window.open(url, '_blank', 'noopener'); return true; },
     exportCsv: async rows => {
-      const cols = ['source', 'title', 'price', 'area', 'rooms', 'district', 'type', 'postedText', 'url'];
+      const cols = ['source', 'title', 'price', 'fees', 'total', 'area', 'rooms', 'district', 'type', 'postedText', 'url'];
       const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
       const csv = '﻿' + [cols.join(';'), ...rows.map(r => cols.map(c => esc(r[c])).join(';'))].join('\r\n');
       const a = document.createElement('a');

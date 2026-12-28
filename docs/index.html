@@ -31,11 +31,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="styles.css?v=202612281600">
-  <link rel="stylesheet" href="components.css?v=202612281600">
-  <link rel="stylesheet" href="themes.css?v=202612281600">
-  <link rel="stylesheet" href="mobile.css?v=202612281600">
-  <script src="theme.js?v=202612281600"></script>
+  <link rel="stylesheet" href="styles.css?v=202612281700">
+  <link rel="stylesheet" href="components.css?v=202612281700">
+  <link rel="stylesheet" href="themes.css?v=202612281700">
+  <link rel="stylesheet" href="mobile.css?v=202612281700">
+  <script src="theme.js?v=202612281700"></script>
   <script>
     // Before anything renders: returning users get a neutral loading screen instead of the welcome page,
     // everyone else sees the welcome page immediately (no flash of the app underneath).
@@ -110,6 +110,7 @@
           <span class="range-sep">–</span>
           <label><span>do</span><input id="priceMax" type="number" inputmode="numeric" min="0" step="100" placeholder="4000"></label>
         </div>
+        <label class="switch switch-fees"><input id="includeFees" type="checkbox" checked><span class="track"></span><span>Licz razem z czynszem administracyjnym i opłatami</span></label>
       </section>
 
       <section class="panel">
@@ -251,12 +252,12 @@
   <div id="log" class="log" hidden></div>
   <div id="toast" class="toast" hidden></div>
 
-  <script src="firebase-config.js?v=202612281600"></script>
-  <script src="web.js?v=202612281600"></script>
-  <script type="module" src="auth.js?v=202612281600"></script>
-  <script type="module" src="lists.js?v=202612281600"></script>
-  <script type="module" src="admin.js?v=202612281600"></script>
-  <script type="module" src="addlink.js?v=202612281600"></script>
-  <script src="app.js?v=202612281600"></script>
+  <script src="firebase-config.js?v=202612281700"></script>
+  <script src="web.js?v=202612281700"></script>
+  <script type="module" src="auth.js?v=202612281700"></script>
+  <script type="module" src="lists.js?v=202612281700"></script>
+  <script type="module" src="admin.js?v=202612281700"></script>
+  <script type="module" src="addlink.js?v=202612281700"></script>
+  <script src="app.js?v=202612281700"></script>
 </body>
 </html>
