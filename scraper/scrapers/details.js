@@ -33,30 +33,39 @@ const OTODOM = `(() => {
   } catch (e) { return { error: String(e) }; }
 })()`;
 
-// Morizon thumbnails embed the original photo URL as base64; photos of one ad share its numeric id.
-// The full gallery markup appears only after the first gallery tile is clicked.
-const MORIZON = `(async () => {
-  const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => { try { return JSON.parse(s.textContent); } catch (e) { return null; } }).find(j => j && j['@type'] === 'Offer');
-  const descEl = document.querySelector('.details-description__content, [class*="details-description__content"]') || document.querySelector('[class*="description"]');
-  const imgs = [];
+// Morizon and Gratka (same platform) list exactly the ad's own photos in JSON-LD: Product.image (since Dec 2026,
+// inside @graph) or the older Offer.image. Never collect images from the whole page: it also holds similar
+// offers and blog articles. Thumbnails embed the original URL as base64; one ad's photos share its numeric id.
+function parsePortalLd(jsonTexts) {
+  const nodes = [];
+  for (const t of jsonTexts) { try { const j = JSON.parse(t); nodes.push(...(j['@graph'] || (Array.isArray(j) ? j : [j]))); } catch (_) { /* not JSON */ } }
+  const ad = nodes.find(n => n && n['@type'] === 'Product') || nodes.find(n => n && n['@type'] === 'Offer' && (n.image || n.description));
+  if (!ad) return null;
+  const urls = [].concat(ad.image || []).map(i => (typeof i === 'string' ? i : i && (i.url || i.contentUrl))).filter(u => /^https?:/.test(u || ''));
+  return { description: String(ad.description || ''), images: cleanPortalPhotos(urls) };
+}
+const portalOriginal = u => { const m = String(u).match(/\/thumb\/([A-Za-z0-9=_-]+)/); return m ? Buffer.from(m[1], 'base64').toString('utf8') : ''; };
+const portalAdId = u => (portalOriginal(u).match(/\/(\d+)_\d+[_.]/) || [])[1] || null;
+function cleanPortalPhotos(urls) {
   const seen = new Set();
-  const decode = t => { try { return atob(t); } catch (e) { return ''; } };
-  const mainB64 = ld && ld.image ? (ld.image.split('/thumb/')[1] || '').split('/')[0] : '';
-  const key = (decode(mainB64).match(/(\\d+)_\\d+_/) || [])[1];
-  const tile = document.querySelector('.details-gallery__item');
-  if (tile) { try { tile.click(); } catch (e) {} await new Promise(r => setTimeout(r, 2500)); }
-  const html = document.documentElement.innerHTML;
-  for (const t of html.match(/https:\\/\\/(?:img1\\.staticmorizon\\.com\\.pl|thumbs\\.cdngr\\.pl)\\/thumb\\/[A-Za-z0-9=]+/g) || []) {
-    const b64 = t.split('/thumb/')[1];
-    const orig = decode(b64);
-    if (!orig || seen.has(orig)) continue;
-    if (key && !orig.includes(key + '_')) continue;
-    seen.add(orig);
-    imgs.push(t + '/3x2_m:fill_and_crop/zdjecie.jpg');
-  }
-  if (!imgs.length && ld && ld.image) imgs.push(ld.image);
-  return { description: (ld && ld.description) || (descEl ? descEl.innerText : ''), images: imgs };
-})()`;
+  // /thumbnail/ pictures are agency logos, /thumb/ are the photos
+  return urls.filter(u => { const o = portalOriginal(u) || u; if (/\/blog\//.test(o) || /\/thumbnail\//.test(u) || seen.has(o)) return false; seen.add(o); return true; });
+}
+/** Photos of several ads (or blog pictures) under one listing: collected before the JSON-LD fix. */
+function hasForeignPhotos(l) {
+  if (l.source !== 'morizon' && l.source !== 'gratka') return false;
+  const imgs = l.images || [];
+  return imgs.some(u => /\/blog\//.test(portalOriginal(u))) || new Set(imgs.map(portalAdId).filter(Boolean)).size > 1;
+}
+/** The ad page is server-rendered, so its JSON-LD can be read without a browser. */
+async function fetchPortalLd(url) {
+  const r = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36', 'Accept-Language': 'pl-PL,pl;q=0.9' }, signal: AbortSignal.timeout(15000) });
+  if (r.status === 404 || r.status === 410) return { gone: true };
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const html = await r.text();
+  return parsePortalLd([...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]));
+}
+const LD_TEXTS = `[...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent)`;
 
 const NOL = `(() => {
   const cands = [...document.querySelectorAll('[class*="estate-desc"], [class*="description"], [class*="opis"]')];
@@ -110,9 +119,8 @@ async function extract(listing) {
   }
   if (listing.source === 'morizon' || listing.source === 'gratka') {
     await p.waitFor(`!!document.querySelector('script[type="application/ld+json"]')`, { timeout: 15000 });
-    await p.eval('window.scrollTo(0, 600); true');
-    await new Promise(r => setTimeout(r, 700));
-    const d = await p.eval(MORIZON);
+    const d = parsePortalLd(await p.eval(LD_TEXTS));
+    if (!d) throw new Error('nie udało się odczytać danych ogłoszenia');
     return { description: stripHtml(d.description), images: d.images };
   }
   if (listing.source === 'nol') {
@@ -158,4 +166,4 @@ async function enrichMissing(listings, { onPatch, log = () => {}, stopped = () =
 
 function shutdown() { if (page) { page.destroy(); page = null; } }
 
-module.exports = { fetchDetails, enrichMissing, shutdown };
+module.exports = { fetchDetails, enrichMissing, shutdown, fetchPortalLd, hasForeignPhotos, cleanPortalPhotos, parsePortalLd };

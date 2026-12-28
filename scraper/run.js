@@ -74,6 +74,26 @@ async function main() {
   const { all, added } = merge(existing, results, runId);
   log('app', `zebrano ${results.length}, nowych ${added}, łącznie ${all.length}`);
 
+  // Morizon/Gratka ads that picked up photos of other offers: read their own photos again.
+  const broken = all.filter(details.hasForeignPhotos);
+  let repaired = 0, gone = 0;
+  for (const l of broken) {
+    let d = null;
+    try { d = await details.fetchPortalLd(l.url); } catch (e) { log(l.source, `zdjęcia nieodczytane: ${e.message}`); }
+    // Wrong photos are worse than none, so they go in every case; unread ads are retried by the enrich pass below.
+    l.images = (d && d.images) || []; l.image = l.images[0] || null;
+    if (l.images.length) repaired++;
+    else if (d && d.gone) gone++;
+    else { l.detailsFetched = false; l.enrichTried = false; l.enrichTries = 0; }
+    await new Promise(r => setTimeout(r, 250 + Math.random() * 250));
+  }
+  for (const l of all) {
+    if (l.source !== 'morizon' && l.source !== 'gratka' || !(l.images || []).length) continue;
+    const own = details.cleanPortalPhotos(l.images);          // drop agency logos and duplicates
+    if (own.length && own.length < l.images.length) { l.images = own; if (!own.includes(l.image)) l.image = own[0]; }
+  }
+  if (broken.length) log('app', `naprawiono zdjęcia: ${repaired}/${broken.length}, nieaktualnych ${gone}`);
+
   // Enrich newest listings that still lack full data (Morizon/NOL descriptions, missing photos).
   // Otodom's search page only has a ~200-character snippet ending in "...", so every Otodom ad needs its
   // own page for the full description; it gets a separate, larger budget so it doesn't starve the rest.

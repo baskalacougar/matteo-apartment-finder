@@ -61,7 +61,7 @@ function parseCard(c, type, opts = MORIZON_OPTS) {
     area: areaM ? toFloat(areaM[1]) : null,
     rooms: roomsM ? parseInt(roomsM[1], 10) : parseRooms(c.title),
     district: district || null,
-    street: parts.length >= 4 ? parts[0] : null,
+    street: parts.length >= 4 && parts[0] !== parts[1] && parts[0] !== district ? parts[0] : null,
     type,
     description: description.startsWith('Dodane') ? '' : description,
     image: c.img,
