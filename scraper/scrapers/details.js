@@ -48,8 +48,8 @@ const portalOriginal = u => { const m = String(u).match(/\/thumb\/([A-Za-z0-9=_-
 const portalAdId = u => (portalOriginal(u).match(/\/(\d+)_\d+[_.]/) || [])[1] || null;
 function cleanPortalPhotos(urls) {
   const seen = new Set();
-  // /thumbnail/ pictures are agency logos, /thumb/ are the photos
-  return urls.filter(u => { const o = portalOriginal(u) || u; if (/\/blog\//.test(o) || /\/thumbnail\//.test(u) || seen.has(o)) return false; seen.add(o); return true; });
+  // Agency logos are proxied from .../thumbnail/<base64 of media.domy.pl/img/uzytkownicy/...>
+  return urls.filter(u => { const o = portalOriginal(u) || u; if (/\/blog\//.test(o) || /\/thumbnail\//.test(o) || seen.has(o)) return false; seen.add(o); return true; });
 }
 /** Photos of several ads (or blog pictures) under one listing: collected before the JSON-LD fix. */
 function hasForeignPhotos(l) {

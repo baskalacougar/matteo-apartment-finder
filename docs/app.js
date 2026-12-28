@@ -184,9 +184,12 @@ function isNew(l) {
   return Date.now() - new Date(l.firstSeenAt).getTime() < 24 * 3600e3;
 }
 
+/** On the shared list already: shown in its own tab, so it leaves "Wszystkie" and "Nowe". */
+const onSharedList = l => !!(finder.isWeb && window.lists && window.lists.has(l.id));
 function passesFilters(l, f, kwTerms) {
   if (l.hidden && state.tab !== 'hidden') return false;
   if (!l.hidden && state.tab === 'hidden') return false;
+  if ((state.tab === 'all' || state.tab === 'new') && onSharedList(l)) return false;
   if (state.tab === 'fav' && !l.fav) return false;
   if (state.tab === 'new' && !isNew(l)) return false;
   if ((f.sources || {})[l.source] === false) return false;   // unknown (newly added) sources stay visible
@@ -302,8 +305,9 @@ function render(opts = {}) {
   const counts = { all: 0, new: 0, fav: 0, hidden: 0 };
   for (const l of all) {
     if (l.hidden) { counts.hidden++; continue; }
-    counts.all++;
     if (l.fav) counts.fav++;
+    if (onSharedList(l)) continue;
+    counts.all++;
     if (isNew(l)) counts.new++;
   }
   $('cntAll').textContent = counts.all; $('cntNew').textContent = counts.new; $('cntFav').textContent = counts.fav; $('cntHidden').textContent = counts.hidden;
@@ -647,7 +651,7 @@ async function toggleOnList(id) {
   const l = state.listings.find(x => x.id === id) || Object.values(L.state.items).find(x => x.id === id);
   if (!l) return;
   try {
-    if (L.has(id)) { await L.remove(id); toast('Usunięto z listy'); }
+    if (L.has(id)) { await L.remove(id); toast('Usunięto z listy. Ogłoszenie wróciło do „Wszystkie”.'); }
     else {
       if (!L.state.activeId) { toast('Najpierw utwórz listę w panelu „Wspólne listy”'); return; }
       await L.add(l);
