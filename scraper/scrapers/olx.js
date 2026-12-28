@@ -59,7 +59,7 @@ function normalize(ad, type) {
     url: String(ad.url || '').split('?')[0],
     title: ad.title || '',
     price: ad.price ? ad.price.value : (pm.price ? parseInt(String(pm.price).replace(/[^\d]/g, ''), 10) || null : null),
-    extraRent: pm.rent ? parseInt(String(pm.rent).replace(/[^\d]/g, ''), 10) || null : null,
+    extraRent: pm.rent ? Math.round(parseFloat(String(pm.rent).replace(/[.,]\d{1,2}(?=\D*$)/, '').replace(/[^\d]/g, ''))) || null : null,
     area: pm.m ? parseFloat(String(pm.m).replace(',', '.')) || null : null,
     rooms,
     district: ad.location && ad.location.district ? ad.location.district.name : null,
