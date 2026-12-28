@@ -657,7 +657,8 @@ async function toggleOnList(id) {
       await L.add(l);
       toast('Dodano do listy „' + ((L.state.lists.find(x => x.id === L.state.activeId) || {}).name || '') + '”');
     }
-  } catch (e) { toast(e.message); }
+    return true;
+  } catch (e) { toast(e.message); return false; }
 }
 
 /* ---------- Drawer ---------- */
@@ -760,9 +761,10 @@ function hideDrawer() {
   restoreScroll(state.listScroll);
 }
 function closeDrawer() {
-  if (state.drawerHist && history.state && history.state.drawer) { history.back(); return; }   // popstate hides it
+  const viaHistory = state.drawerHist && history.state && history.state.drawer;
   state.drawerHist = false;
-  hideDrawer();
+  hideDrawer();                        // at once; the history entry is dropped right after
+  if (viaHistory) history.back();
 }
 // We restore the list position ourselves; the browser's own attempt sent iPhones to the top.
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -986,8 +988,8 @@ async function init() {
     toast('Skopiowano link');
   });
   $('drawerFav').addEventListener('click', () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) flag(l.id, 'fav', !l.fav); });
-  if ($('drawerList')) $('drawerList').addEventListener('click', () => { if (state.selectedId) toggleOnList(state.selectedId); });
-  $('drawerHide').addEventListener('click', () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) { flag(l.id, 'hidden', !l.hidden); closeDrawer(); } });
+  if ($('drawerList')) $('drawerList').addEventListener('click', () => { const id = state.selectedId; if (id) toggleOnList(id).then(done => { if (done && state.selectedId === id) closeDrawer(); }); });
+  $('drawerHide').addEventListener('click', () => { const l = state.listings.find(x => x.id === state.selectedId); if (l) { const was = !!l.hidden; closeDrawer(); flag(l.id, 'hidden', !was); toast(was ? 'Przywrócono ogłoszenie' : 'Ukryto. Znajdziesz je w zakładce „Ukryte”.'); } });
 
   // Scan controls
   $('scanBtn').addEventListener('click', startScan);
