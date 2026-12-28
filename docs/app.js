@@ -225,6 +225,7 @@ function passesFilters(l, f, kwTerms) {
 const effPrice = (l, f) => (f.includeFees !== false && l.total != null ? l.total : l.price);
 const fmtNum = n => new Intl.NumberFormat('pl-PL').format(n);
 function feesSmall(l) {
+  if (l.feesSrc === 'brak') return '<small>bez czynszu adm.</small>';
   if (l.feesSrc === 'wliczone') return '<small>opłaty wliczone</small>';
   if (l.fees > 0) return `<small class="fees">+ ${fmtNum(l.fees)} zł opłaty = <b>${fmtNum(l.total)} zł</b></small>`;
   if (l.price && l.type !== 'pokoj' && l.fees == null) return '<small class="fees-unknown" title="Ogłoszenie nie podaje czynszu administracyjnego">+ opłaty?</small>';
@@ -352,6 +353,16 @@ function applyFilters() {
   toast(`Znaleziono ${$('applyCount').textContent}`);
 }
 
+const slideHtml = u => `<div class="slide"><img src="${esc(u)}" loading="lazy" decoding="async" alt=""></div>`;
+/** Add the remaining photos of a card to its strip (once). */
+function fillSlides(strip) {
+  if (!strip || strip.dataset.full) return;
+  strip.dataset.full = '1';
+  const card = strip.closest('.card'); if (!card) return;
+  const id = card.dataset.id;
+  const l = state.listings.find(x => x.id === id) || listOnly(id); if (!l) return;
+  strip.insertAdjacentHTML('beforeend', imagesOf(l).slice(strip.children.length).map(slideHtml).join(''));
+}
 function cardHtml(l, kwTerms) {
   const meta = [];
   if (l.area) meta.push(`${l.area} m²`);
@@ -361,10 +372,10 @@ function cardHtml(l, kwTerms) {
   const ppm = feesSmall(l) || (l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : '');
   const src = l.source === 'facebook' ? (l.group ? esc(l.group).slice(0, 34) : 'Facebook') : (SOURCE_NAME[l.source] || 'Link');
   const allImgs = imagesOf(l);
-  const imgs = allImgs.slice(0, 15);
+  const imgs = allImgs.slice(0, 3);   // the rest is added by fillSlides() on first touch/hover, so long lists stay light
   // Several photos: a swipeable strip (scroll-snap) right on the card, arrows on hover for mouse users.
   const media = imgs.length > 1
-    ? `<div class="slides">${imgs.map(u => `<div class="slide"><img src="${esc(u)}" loading="lazy" decoding="async" alt=""></div>`).join('')}</div>
+    ? `<div class="slides">${imgs.map(slideHtml).join('')}</div>
        <button class="slide-nav prev" data-dir="-1" aria-label="Poprzednie zdjęcie">‹</button><button class="slide-nav next" data-dir="1" aria-label="Następne zdjęcie">›</button>`
     : (imgs[0] ? `<img src="${esc(imgs[0])}" loading="lazy" decoding="async" alt="">` : NOIMG);
   return `
@@ -679,7 +690,7 @@ function openDrawer(id, { keepIndex = false } = {}) {
   $('drawerSource').className = 'badge src-' + l.source;
   const kv = [
     ['Cena', fmtPrice(l.price)],
-    ['Opłaty', l.feesSrc === 'wliczone' ? 'wliczone w cenę (wg opisu)' : l.fees > 0 ? `+ ${fmtNum(l.fees)} zł${l.feesSrc === 'opis' ? ' (z opisu ogłoszenia)' : ''}` : (l.price ? 'nie podano w ogłoszeniu' : null)],
+    ['Opłaty', l.feesSrc === 'brak' ? 'bez czynszu administracyjnego (media mogą być osobno)' : l.feesSrc === 'wliczone' ? 'wliczone w cenę (wg opisu)' : l.fees > 0 ? `+ ${fmtNum(l.fees)} zł${l.feesSrc === 'opis' ? ' (z opisu ogłoszenia)' : ''}` : (l.price ? 'nie podano w ogłoszeniu' : null)],
     ['Razem miesięcznie', l.fees > 0 ? fmtPrice(l.total) : null],
     ['Metraż', l.area ? `${l.area} m²` : '—'],
     ['Pokoje', l.rooms || '—'],
@@ -903,6 +914,7 @@ async function init() {
     const nav = e.target.closest('.slide-nav');
     if (nav) {
       const s = nav.parentElement.querySelector('.slides'); if (!s) return;
+      fillSlides(s);
       const w = s.clientWidth, last = s.scrollWidth - w - 2, dir = +nav.dataset.dir;
       const to = dir > 0 && s.scrollLeft >= last ? 0 : dir < 0 && s.scrollLeft <= 2 ? s.scrollWidth : s.scrollLeft + dir * w;
       s.scrollTo({ left: to, behavior: 'smooth' });
@@ -979,10 +991,12 @@ async function init() {
     const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y; swipe = null;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) galleryStep(dx < 0 ? 1 : -1);
   }, { passive: true });
+  ['touchstart', 'mouseover'].forEach(ev => $('results').addEventListener(ev, e => { const t = e.target.closest('.card .thumb'); if (t) fillSlides(t.querySelector('.slides')); }, { passive: true }));
   // Card photo strips: keep the "3 / 8" counter in step with swiping.
   document.addEventListener('scroll', e => {
     const s = e.target;
     if (!s.classList || !s.classList.contains('slides')) return;
+    fillSlides(s);
     const pc = s.parentElement.querySelector('.pc-i');
     if (pc) pc.textContent = Math.round(s.scrollLeft / Math.max(1, s.clientWidth)) + 1;
   }, { capture: true, passive: true });

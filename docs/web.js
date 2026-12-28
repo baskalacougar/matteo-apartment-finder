@@ -39,6 +39,7 @@
       if (price && v >= price) continue;           // a rent amount, not a fee
       return { fees: Math.round(v), included: false };
     }
+    if (/(brak|bez)\s+(dodatkowego\s+)?czynszu\s+adm/i.test(t)) return { fees: 0, none: true };
     return null;
   }
 
@@ -62,7 +63,7 @@
       // Real monthly cost: the portal's own "czynsz dodatkowo" field, otherwise what the ad text says.
       let fees = null, feesSrc = null;
       if (x.extraRent > 0) { fees = Math.round(x.extraRent); feesSrc = 'portal'; }
-      else { const p = parseFees([x.title, x.description].join(' \n '), x.price); if (p) { fees = p.fees; feesSrc = p.included ? 'wliczone' : 'opis'; } }
+      else { const p = parseFees([x.title, x.description].join(' \n '), x.price); if (p) { fees = p.fees; feesSrc = p.none ? 'brak' : p.included ? 'wliczone' : 'opis'; } }
       const total = x.price != null && fees != null ? x.price + fees : null;
       return { ...x, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
     });
