@@ -916,6 +916,10 @@ async function init() {
   $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.v; $('tabs').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b)); render(); });
 
   // Results interactions
+  const openInTab = id => { const l = state.listings.find(x => x.id === id) || listOnly(id); if (l) finder.openExternal(l.url); };
+  // Middle click works like Ctrl+click (mousedown is cancelled so Windows doesn't start auto-scroll).
+  $('results').addEventListener('mousedown', e => { if (e.button === 1 && e.target.closest('.card')) e.preventDefault(); });
+  $('results').addEventListener('auxclick', e => { const c = e.button === 1 && !e.target.closest('button') && e.target.closest('.card'); if (c) { e.preventDefault(); openInTab(c.dataset.id); } });
   $('results').addEventListener('click', e => {
     if (e.target.closest('#moreBtn')) return renderMore();
     const nav = e.target.closest('.slide-nav');
@@ -934,6 +938,7 @@ async function init() {
     if (e.target.closest('.hide')) return live && flag(id, 'hidden', !live.hidden);
     if (e.target.closest('.tolist')) return toggleOnList(id);
     if (e.target.closest('.open')) { const l = live || Object.values(window.lists ? window.lists.state.items : {}).find(x => x.id === id); return l && finder.openExternal(l.url); }
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); return openInTab(id); }   // Ctrl/Cmd+click: the ad in a new tab
     const strip = e.target.closest('.slides');
     const photo = strip ? Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth)) : 0;
     if (live || listOnly(id)) { openDrawer(id); if (photo) { gallery.idx = photo; openDrawer(id, { keepIndex: true }); } } else toast('To ogłoszenie zniknęło już z portalu, ale link nadal może działać (↗)');
