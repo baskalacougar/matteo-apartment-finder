@@ -190,3 +190,5 @@
 html[data-tone="dark"] .badge.ai, html[data-theme="dark"] .badge.ai { background: #3b2a63; color: #ddd0ff; }
 .badges { flex-wrap: wrap; }
 .badges .badge { white-space: nowrap; }
+.badge.drop { background: #15803d; color: #fff; }
+.ai-note.drop-note { border-left-color: #15803d; background: color-mix(in srgb, #15803d 10%, var(--surface)); }

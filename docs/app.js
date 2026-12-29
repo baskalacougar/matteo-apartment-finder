@@ -186,13 +186,17 @@ function isNew(l) {
 
 /** On the shared list already: shown in its own tab, so it leaves "Wszystkie" and "Nowe". */
 const onSharedList = l => !!(finder.isWeb && window.lists && window.lists.has(l.id));
+/** Got cheaper within the last week. */
+const gotCheaper = l => !!(l.priceWas && l.price && l.price < l.priceWas && Date.now() - new Date(l.priceDropAt) < 7 * 86400e3);
+/** AI tab: picks not judged yet, plus anything picked or on the shared list that has just got cheaper. */
+const inAiTab = l => onSharedList(l) ? gotCheaper(l) : !!l.ai;
 function passesFilters(l, f, kwTerms) {
   if (l.hidden && state.tab !== 'hidden') return false;
   if (!l.hidden && state.tab === 'hidden') return false;
   if (state.tab === 'ai') {                       // hand-picked by photos: filters don't apply here, only the quick search
-    if (!l.ai || onSharedList(l)) return false;
+    if (!inAiTab(l)) return false;
     const q = fold(state.quick).trim();
-    return !q || fold([l.title, l.description, l.district, l.ai.note].join(' ')).includes(stem(q));
+    return !q || fold([l.title, l.description, l.district, l.ai && l.ai.note].join(' ')).includes(stem(q));
   }
   if ((state.tab === 'all' || state.tab === 'new') && onSharedList(l)) return false;
   if (state.tab === 'fav' && !l.fav) return false;
@@ -311,8 +315,8 @@ function render(opts = {}) {
   for (const l of all) {
     if (l.hidden) { counts.hidden++; continue; }
     if (l.fav) counts.fav++;
+    if (inAiTab(l)) counts.ai++;
     if (onSharedList(l)) continue;
-    if (l.ai) counts.ai++;
     counts.all++;
     if (isNew(l)) counts.new++;
   }
@@ -338,7 +342,7 @@ function render(opts = {}) {
   if ($('cntList') && window.lists) $('cntList').textContent = Object.keys(window.lists.state.items).length;
   visible = sortListings(all.filter(l => passesFilters(l, f, kwTerms)), $('sort').value, f);
   $('sort').style.visibility = state.tab === 'ai' ? 'hidden' : '';   // this tab has its own order
-  if (state.tab === 'ai') { const w = l => l.ai.score + (l.ai.garage != null ? 1 : 0); visible.sort((a, b) => w(b) - w(a)); }   // looks first, an underground garage is worth one point
+  if (state.tab === 'ai') { const w = l => (gotCheaper(l) ? 100 : 0) + (l.ai ? l.ai.score + (l.ai.garage != null ? 1 : 0) : 0); visible.sort((a, b) => w(b) - w(a)); }   // looks first, an underground garage is worth one point
   state.kwTerms = kwTerms;
   state.shown = opts.keep ? Math.min(Math.max(state.shown || 0, PAGE_SIZE), visible.length) : Math.min(PAGE_SIZE, visible.length);
   res.innerHTML = visible.slice(0, state.shown).map(l => cardHtml(l, kwTerms)).join('') + moreHtml();
@@ -394,7 +398,7 @@ function cardHtml(l, kwTerms) {
   <article class="card ${isNew(l) ? 'is-new' : ''}" data-id="${esc(l.id)}">
     <div class="thumb">
       ${media}
-      <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}${l.ai ? `<span class="badge ai">✨ ${l.ai.score}/10</span>${l.ai.garage != null ? `<span class="badge ai" title="Garaż podziemny">🚗 garaż${l.ai.garage === 0 ? ' w cenie' : l.ai.garage > 0 ? ` +${l.ai.garage} zł` : ''}</span>` : ''}` : ''}</div>
+      <div class="badges"><span class="badge src-${l.source}">${SOURCE_NAME[l.source] || 'Link'}</span>${gotCheaper(l) ? `<span class="badge drop" title="Było ${fmtNum(l.priceWas)} zł">⬇ taniej o ${fmtNum(l.priceWas - l.price)} zł</span>` : ''}${isNew(l) ? '<span class="badge new">Nowe</span>' : ''}${l.type === 'pokoj' ? '<span class="badge type">pokój</span>' : ''}${l.seeker ? '<span class="badge type">szuka</span>' : ''}${l.ai ? `<span class="badge ai">✨ ${l.ai.score}/10</span>${l.ai.garage != null ? `<span class="badge ai" title="Garaż podziemny">🚗 garaż${l.ai.garage === 0 ? ' w cenie' : l.ai.garage > 0 ? ` +${l.ai.garage} zł` : ''}</span>` : ''}` : ''}</div>
       ${allImgs.length > 1 ? `<span class="photo-count"><span class="pc-i">1</span> / ${allImgs.length}</span>` : ''}
     </div>
     <div class="body">
@@ -727,6 +731,7 @@ function openDrawer(id, { keepIndex = false } = {}) {
     <div class="price">${fmtPrice(l.price)}${l.price && l.area && l.type !== 'pokoj' ? `<small>${Math.round(l.price / l.area)} zł/m²</small>` : ''}</div>
     <div class="kv">${kv.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div>
     ${features}
+    ${gotCheaper(l) ? `<div class="ai-note drop-note"><b>⬇ Potaniało:</b> było ${fmtNum(l.priceWas)} zł, jest ${fmtNum(l.price)} zł.</div>` : ''}
     ${l.ai ? `<div class="ai-note"><b>✨ Ocena AI: ${l.ai.score}/10.</b> ${esc(l.ai.note)}${l.ai.garage > 0 ? ` Garaż podziemny +${l.ai.garage} zł/mies.${l.total ? `, razem ${fmtNum(l.total + l.ai.garage)} zł.` : ''}` : ''}</div>` : ''}
     ${loading}
     ${l.description ? `<div class="text">${highlight(l.description, kwTerms)}</div>` : (l.detailsLoading ? '' : '<p class="help">Brak opisu w tym ogłoszeniu.</p>')}

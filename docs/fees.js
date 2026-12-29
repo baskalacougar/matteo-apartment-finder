@@ -18,7 +18,7 @@
 
   const OTHER = 'kaucj|depozyt|prowizj|parking|postojow|garaż|komórk|piwnic|internet|wynagrodzeni';
   const UTIL = 'prąd|energi|gaz';
-  const badAfter = new RegExp(`^\\s*(?:/?\\s*(?:mc|m-c|mies\\p{L}*\\.?|miesiąc))?\\s*[-–:(]*\\s*(?:tytułem\\s+|za\\s+|to\\s+)?(?:${OTHER}|${UTIL}|miejsc|czynsz\\p{L}*\\s+(?:najmu|dla\\s+właś)|(?:wy)?naj(?:em|mu)|odstępne|netto)`, 'u');
+  const badAfter = new RegExp(`^\\s*(?:/?\\s*(?:mc|msc|m-c|mies\\p{L}*\\.?|miesiąc))?\\s*[-–:(]*\\s*(?:tytułem\\s+|za\\s+|to\\s+)?(?:${OTHER}|${UTIL}|miejsc|czynsz\\p{L}*\\s+(?:najmu|dla\\s+właś)|(?:wy)?naj(?:em|mu)|odstępne|netto)`, 'u');
   // "990 PLN Kaucja: 3800", "850 zł - kaucja - ...": the next item's own label, not what this amount is for
   const nextLabel = /^[^\n\d]{0,40}?(?:\n|:|\s[-–]\s*\p{L}[^-–:\n\d]{0,25}\s*[-–:])/u;
   const UNIT = /^\s*(?:m2|m²|m\b|mb|mkw|km|min|%|os\b|osob|osób|l\b|rok|r\.|\.\d\d)/i;
@@ -34,19 +34,21 @@
   const okFee = (v, price) => v >= 40 && v <= 3500 && (!price || v < price * 0.95);
 
   // "750 PLN – czynsz administracyjny • 200 PLN – parking": here the amount stands before its label
-  const amountFirst = new RegExp(`(?<![\\d.,])(${N})\\s*(?:${CUR})\\s*(?:/?\\s*(?:mc|m-c|mies\\p{L}*\\.?|miesiąc))?[ \\t]*[-–]?[ \\t]*(?:to\\s+)?$`, 'iu');
-  const direct = /^[ \t]*(?:[:–-][ \t]*)?(?:to|wynosi|w wysokości)?[ \t]*$/i;
+  const amountFirst = new RegExp(`(?<![\\d.,])(${N})\\s*(?:${CUR})\\s*(?:/?\\s*(?:mc|msc|m-c|mies\\p{L}*\\.?|miesiąc))?[ \\t]*[-–]?[ \\t]*(?:to\\s+)?$`, 'iu');
+  const direct = /^[ \t]*(?:dla[ \t][^:\n\d]{1,30}(?=:))?(?:[:;–-][ \t]*)?(?:to|wynosi|w wysokości)?[ \t]*$/i;
 
   function forward(t, key, price, stop, max) {
     for (const k of t.matchAll(new RegExp(key, 'giu'))) {
       if (/jednorazow\p{L}*\s*$/iu.test(t.slice(0, k.index).slice(-15))) continue;
-      if (/(kaucj\p{L}*|depozyt\p{L}*|jednomiesięczn\p{L}*|miesięczn\p{L}*)[\s:–-]*(?:w\s+wysokości\s+)?$/iu.test(t.slice(Math.max(0, k.index - 35), k.index))) continue;
+      if (/(kaucj\p{L}*|depozyt\p{L}*|jednomiesięczn\p{L}*|miesięczn(?!ie)\p{L}*)[\s:–-]*(?:w\s+wysokości\s+)?$/iu.test(t.slice(Math.max(0, k.index - 35), k.index))) continue;
       const a = amountsAfter(t, k.index + k[0].length, max);
-      if (!a || !okFee(a.v, price) || (badAfter.test(a.after) && !nextLabel.test(a.after))) continue;
+      if (!a || !okFee(a.v, price)) continue;
       const g = a.gap;
       const pre = amountFirst.exec(t.slice(Math.max(0, k.index - 40), k.index));
+      // "czynsz administracyjny 1050 zł prąd wg zużycia": the amount right behind the label belongs to it
+      if (badAfter.test(a.after) && !nextLabel.test(a.after) && !(direct.test(g) && !pre)) continue;
       if (pre && okFee(val(pre[1]), price) && !direct.test(g)) continue;
-      if (stop.test(g) || /;|\p{L}{3}\.\s+\p{Lu}|\p{Ll}\.\p{Lu}/u.test(g)) continue;
+      if (stop.test(g) || (/;/.test(g) && !direct.test(g)) || /\p{L}{3}\.\s+\p{Lu}|\p{Ll}\.\p{Lu}/u.test(g)) continue;
       if (/\+(?!\s*media)/.test(g)) continue;
       if (/\n/.test(g) && g.trim().length > 6) continue;
       return a.v;
@@ -55,7 +57,7 @@
   }
   function backward(t, key, price) {
     // "+ ok. 900 PLN opłaty administracyjne", "500 zł czynsz administracyjny"
-    const re = new RegExp(`(?<![\\d.,])(${N})(?:\\s*[-–/]\\s*(${N}))?\\s*(?:(?:${CUR})\\s*)?(?:/?\\s*(?:mc|m-c|mies\\p{L}*\\.?|miesiąc)\\.?)?[ \\t]*[-–(]?[ \\t]*(?:za\\s+|to\\s+)?${key}`, 'giu');
+    const re = new RegExp(`(?<![\\d.,])(${N})(?:\\s*[-–/]\\s*(${N}))?\\s*(?:(?:${CUR})\\s*)?(?:/?\\s*(?:mc|msc|m-c|mies\\p{L}*\\.?|miesiąc)\\.?)?[ \\t]*[-–(]?[ \\t]*(?:za\\s+|to\\s+)?${key}`, 'giu');
     for (const m of t.matchAll(re)) { const v = val(m[2] || m[1]); if (okFee(v, price) && !/^\p{L}*\s*(?::|ok|\d)/iu.test(t.slice(m.index + m[0].length))) return v; }
     return null;
   }

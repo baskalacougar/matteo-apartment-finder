@@ -24,7 +24,11 @@ const cases = [
   ['Mieszkanie 2500 zł + media', 2500, null],
   ['3 500 PLN – czynsz najmu. • 750 PLN – czynsz administracyjny. • 200 PLN – miejsce postojowe', 3500, 750],
   ['Miejsce postojowe w garażu podziemnym: 200 zł - Czynsz administracyjny: 960 zł', 3300, 960],
-  ['Kaucja: jednomiesięczny czynsz 2000 zł', 2500, null]
+  ['Kaucja: jednomiesięczny czynsz 2000 zł', 2500, null],
+  ['• 3 500 zł/msc odstępne dla właściciela, • ok. 450 zł/msc czynsz administracyjny • ok. 150 zł prąd • 200 zł/msc komórka', 3500, 450],
+  ['- Miejsce postojowe w garażu podziemnym: 300 zł miesięcznie - Czynsz administracyjny dla jednej osoby: około 600 zł miesięcznie – obejmuje ogrzewanie', 4000, 600],
+  ['4000 PLN czynsz najmu 300 zł garaż czynsz administracyjny 1050 zł prąd, ogrzewanie oraz woda według zużycia internet w cenie', 4000, 1050],
+  ['cena najmu; 2900 zł / miesięcznie opłaty eksploatacyjne; ok 800 zł / miesięcznie opłata za prąd umownie 200 zl', 2900, 800]
 ];
 let bad = 0;
 for (const [t, p, want] of cases) { const r = parseFees(t, p); const got = r ? r.fees : null; if (got !== want) { bad++; console.log('BAD want', want, 'got', got, '|', t.slice(0, 90)); } }

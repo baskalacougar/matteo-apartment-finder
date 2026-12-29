@@ -34,9 +34,11 @@ async function checkPicks(all) {
   for (const l of all.filter(x => picks[x.id])) {
     try {
       const r = await fetch(l.url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36' }, signal: AbortSignal.timeout(15000) });
-      if (r.status === 404 || r.status === 410) gone.add(l.id);
+      // Morizon answers 200 for a finished ad and only says so on the page
+      const over = r.ok && l.source === 'morizon' && /To ogłoszenie nie jest już dostępne/i.test(await r.text());
+      if (r.status === 404 || r.status === 410 || over) gone.add(l.id);
       else if (r.ok) l.lastSeenAt = new Date().toISOString();
-      log('ai', `${l.id}: ${r.status}`);
+      log('ai', `${l.id}: ${over ? 'zakończone' : r.status}`);
     } catch (e) { log('ai', `${l.id}: ${e.message}`); }
   }
   return all.filter(l => !gone.has(l.id));
@@ -71,6 +73,10 @@ function merge(existing, fresh, runId) {
       const keep = prev.detailsFetched && !l.detailsFetched
         ? { description: prev.description, images: (prev.images && prev.images.length) ? prev.images : l.images, image: (prev.images && prev.images.length) ? prev.image || prev.images[0] : l.image, descriptionComplete: prev.descriptionComplete, detailsFetched: true, floor: prev.floor || l.floor, features: prev.features, freeFrom: prev.freeFrom }
         : {};
+      // Remember a price cut, forget it once the price goes back up. Tiny or absurd jumps are typos, not discounts.
+      const cut = prev.price && l.price ? prev.price - l.price : 0;
+      if (cut >= 20 && cut <= prev.price * 0.5) { prev.priceWas = prev.price; prev.priceDropAt = now; }
+      else if (cut < 0) { delete prev.priceWas; delete prev.priceDropAt; }
       Object.assign(prev, l, keep, { id: prev.id, firstSeenAt: prev.firstSeenAt, lastSeenAt: now, lastRunId: runId });
     } else {
       const n = { ...l, firstSeenAt: now, lastSeenAt: now, lastRunId: runId };

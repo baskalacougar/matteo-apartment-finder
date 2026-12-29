@@ -51,7 +51,7 @@
       const pick = (ai && ai.picks && ai.picks[x.id]) || null;
       if (pick && pick.fees != null) { fees = pick.fees; feesSrc = fees ? 'opis' : 'wliczone'; }   // read by hand from the ad
       const total = x.price != null && fees != null ? x.price + fees : null;
-      return { ...x, ai: pick, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
+      return { ...x, ai: pick, priceWas: x.priceWas || (pick && pick.was) || null, priceDropAt: x.priceDropAt || (pick && pick.wasAt) || null, fees, feesSrc, total, fav: !!f.fav, hidden: !!f.hidden, firstSeenAt: x.firstSeenAt || seen[x.id], detailsFetched: true };
     });
     LS.set('seen', seen);
     return listings;

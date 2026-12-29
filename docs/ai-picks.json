@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-28",
+ "updatedAt": "2026-12-29",
  "picks": {
   "nol:a27150305": {
    "score": 9,
@@ -262,6 +262,73 @@
   "olx:1119776536": {
    "score": 6,
    "note": "4 POKOJE, 71 m² w bloku. Nowa kuchnia i świeże ściany, za to stara łazienka i czarna podłoga w korytarzu. Zwierzęta OK."
+  },
+  "olx:1121277387": {
+   "score": 8,
+   "note": "Federowicza z Waszej listy wróciła, 200 zł taniej. Drewno i zieleń, dużo szafek, małe nowe osiedle. Kaucja 3500 zł, parking +200 zł. Mają dwa takie mieszkania.",
+   "was": 3700,
+   "wasAt": "2026-12-29T21:16:00Z"
+  },
+  "morizon:2048302411": {
+   "score": 8,
+   "note": "4 POKOJE, 68 m², nowe, pierwszy najem. Jasny salon, 2 balkony. To samo osiedle co Żmujdzka 47 m² z Waszej listy. Woda i ogrzewanie płatne osobno, kaucja 5000 zł.",
+   "garage": 300
+  },
+  "otodom:68767946": {
+   "score": 8,
+   "note": "44 m², ale śliczne: ciepłe beże, drewno i szarości, klimatyzacja, balkon. Zwierzęta do uzgodnienia. Prowizja 3300 zł.",
+   "garage": 250
+  },
+  "morizon:2048608806": {
+   "score": 8,
+   "note": "57 m², pierwszy najem, klimatyzacja, szara kuchnia na wymiar, okrągłe lustro w łazience. Czynsz podany dla 1 osoby. Bez zwierząt, kaucja 5000 zł.",
+   "garage": 300
+  },
+  "olx:1121340711": {
+   "score": 8,
+   "note": "Blok z 2023 roku, ogrzewanie podłogowe, szara kuchnia z drewnem, duży balkon, komórka. Od właściciela, zwierzęta OK. Tylko 3800 zł.",
+   "garage": 300
+  },
+  "olx:1107172316": {
+   "score": 8,
+   "note": "46 m², jodełka i ciepłe kolory, klimatyzacja. To Piltza z Waszej listy: z Otodom zniknęła, na OLX nadal jest. Od właściciela. Parking +200 zł, bez zwierząt."
+  },
+  "olx:1121400673": {
+   "score": 7,
+   "note": "Kamienica w centrum: drewniana kuchnia, granatowa kanapa, balkon na podwórko. Bez prowizji. Ogrzewanie i ciepła woda na prąd, płatne osobno. Maks. 2 osoby, bez zwierząt."
+  },
+  "olx:1107751692": {
+   "score": 7,
+   "note": "Królewska, blok po ładnym remoncie: jodełka, klimatyzacja w salonie, świeża łazienka. Od właściciela, zwierzęta OK. Kuchnia wąska."
+  },
+  "morizon:2047510635": {
+   "score": 7,
+   "note": "75 m², wysokie sufity, wielkie okna, taras i zieleń dookoła. Parking na posesji w cenie. Do 650 zł czynszu dochodzi 350 zł zaliczki na media.",
+   "fees": 1000
+  },
+  "morizon:2048475996": {
+   "score": 7,
+   "note": "69 m², 3 balkony, garderoba, jasno i świeżo. Tylko 4 piętra, zamknięte osiedle. Kaucja 4500 zł.",
+   "garage": 300
+  },
+  "olx:1121260188": {
+   "score": 7,
+   "note": "50 m² z ogródkiem, garaż w cenie, od właściciela. Czyste i proste, kuchnia biało-drewniana.",
+   "garage": 0
+  },
+  "olx:1104221700": {
+   "score": 7,
+   "note": "49 m², 11. piętro z widokiem, klimatyzacja w każdym pokoju, ładna łazienka. Czerwona kanapa i cegła nie dla każdego. Kaucja 6000 zł.",
+   "garage": 350
+  },
+  "olx:1115786284": {
+   "score": 7,
+   "note": "Dąbska, jasny salon, balkon, miejsce postojowe w cenie. Od właściciela. Leśna fototapeta w sypialni do przeżycia."
+  },
+  "olx:1121159767": {
+   "score": 7,
+   "note": "4 POKOJE, 69 m², blok z 2021 roku, klimatyzacja. Zdjęcia słabe, na żywo może być lepiej. Bez zwierząt, kaucja 5000 zł.",
+   "garage": 250
   }
  }
 }
